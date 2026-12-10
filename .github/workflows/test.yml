@@ -1,4 +1,4 @@
-name: Reference tests
+name: Conformance
 
 on: [push, pull_request]
 
@@ -6,9 +6,17 @@ permissions:
   contents: read
 
 jobs:
-  tests:
+  registry:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m scripts.validate_register
+      - run: python3 -m unittest discover -s tests -v
+
+  protocol:
+    runs-on: ubuntu-latest
     strategy:
       matrix:
         python: ['3.10', '3.14']
@@ -19,9 +27,26 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install '.[signing]'
-      - run: python -m scripts.validate_register
-      - run: python -m unittest discover -s tests -v
-      - run: python -m examples.tic_tac_toe
-      - run: python -m examples.tic_tac_toe --sign O
-      - run: printf '4\n0\n3\n1\n5\n' | python -m examples.tic_tac_toe --interactive
+      - run: python -m pip install '.[test]'
+      - run: python -m unittest discover -s protocol/python/tests -v
+      - if: matrix.python == '3.14'
+        run: python -m unittest discover -s protocol/cpp/tests -v
+
+  games:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.10', '3.14']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install . './games/tic-tac-toe[signing]'
+      - run: python -m unittest discover -s games/tic-tac-toe/python/tests -v
+      - run: python -m mcgp_tictactoe.demo --sign O
+      - run: printf '4\n0\n3\n1\n5\n' | python -m mcgp_tictactoe.demo --interactive
+      - if: matrix.python == '3.14'
+        run: python -m unittest discover -s games/tic-tac-toe/cpp/tests -v

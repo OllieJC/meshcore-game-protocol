@@ -7,7 +7,7 @@ from time import monotonic
 
 from mcgp.protocol import Frame, Operation, new_match_id
 from mcgp.simulation import Network
-from mcgp.tic_tac_toe import Client, Match, actor
+from mcgp_tictactoe.match import Client, Match, actor
 from mcgp.transport import Datagram
 
 
@@ -132,7 +132,7 @@ def main() -> None:
     except ModuleNotFoundError as exc:
         if exc.name != "cryptography":
             raise
-        parser.exit(2, "Install signing support with pip install '.[signing]'.\n")
+        parser.exit(2, "Install signing support with pip install 'mcgp-tic-tac-toe[signing]'.\n")
 
 
 if __name__ == "__main__":

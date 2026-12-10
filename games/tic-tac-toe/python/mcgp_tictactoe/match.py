@@ -10,8 +10,8 @@ from random import Random
 from tempfile import NamedTemporaryFile
 from time import monotonic, time
 
-from .protocol import Frame, Operation, ProtocolError
-from .transport import Datagram, Transport
+from mcgp.protocol import Frame, Operation, ProtocolError
+from mcgp.transport import Datagram, Transport
 
 GAME_ID = 0x0010
 LINES = ((0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8),

@@ -1,0 +1,23 @@
+# MCGP for Python
+
+Install from the repository root with `python -m pip install .` (Python 3.10+). The `mcgp` package contains the wire codec, a deterministic simulation and a USB companion adapter. The core has no runtime dependencies.
+
+```python
+from mcgp.protocol import Frame
+
+turn = Frame(game_id=0xFF20, match_id=0x12345678, turn=1, body=b"\x04", ack_requested=True)
+assert Frame.decode(turn.encode()) == turn
+```
+
+The caller selects the channel, expected participant and game handler. To sign, use `turn.sign(radio.sign)` or another Ed25519 signing callback. To verify a decoded signed frame, check `frame.signature` against `frame.signing_bytes()` with the expected contact's public key before accepting it.
+
+`mcgp.transport.Transport` defines the send interface. `mcgp.simulation.Network` can deliver, drop, duplicate or delay datagrams using a virtual clock. To use a USB radio, install `.[companion]`, open a pyserial stream and construct `mcgp.companion.UsbCompanion(stream, channel_index)`. Call `start()` before sending or polling. [MeshCore companion commands](../../docs/meshcore-compatibility.md)
+
+From the repository root:
+
+```sh
+python -m pip install '.[test]'
+python -m unittest discover -s protocol/python/tests -v
+```
+
+[Wire specification](../README.md) · [Shared vectors](../test-vectors.json)

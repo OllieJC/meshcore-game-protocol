@@ -15,10 +15,6 @@ RANGES = (
     (0xFF00, 0xFFFE, "Experimental, private and testing use"),
     (0xFFFF, 0xFFFF, "Reserved"),
 )
-INITIAL_NAMES = (
-    "Tic-tac-toe (Noughts and Crosses)", "Chess", "Draughts (Checkers)", "Connect Four",
-    "Reversi", "Battleships", "Backgammon", "Go", "Mancala", "Nine Men's Morris",
-)
 EVIDENCE = {"specification", "implementation", "vectors"}
 
 
@@ -29,13 +25,12 @@ def _unique_object(pairs: list[tuple]) -> dict:
     return result
 
 
-def _check_path(path: str, root: Path, *, external: bool = False) -> None:
+def _check_path(path: str, root: Path) -> None:
     if not isinstance(path, str) or not re.fullmatch(r"[-\w./:@?%&=+#]+", path):
         raise ValueError(f"invalid evidence link {path!r}")
-    if external:
-        url = urlsplit(path)
-        if url.scheme == "https" and url.hostname and url.username is None:
-            return
+    url = urlsplit(path)
+    if url.scheme == "https" and url.hostname and url.hostname.strip(".") and url.username is None:
+        return
     root = root.resolve()
     destination = (root / path).resolve()
     if path.startswith("/") or not destination.is_relative_to(root) or not destination.is_file():
@@ -54,9 +49,12 @@ def validate(data: dict, root: Path = ROOT) -> None:
     ids: set[int] = set()
     names: set[str] = set()
     previous = 0
-    if not isinstance(data["games"], list):
-        raise ValueError("games must be a list")
-    for entry in data["games"]:
+    entries = data["games"]
+    if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
+        raise ValueError("games must be a list of entries")
+    if len(entries) < 2 or entries[-1].get("status") != "...":
+        raise ValueError("missing next-entry template")
+    for entry in entries[:-1]:
         game_id, name, status = entry["id"], entry["name"], entry["status"]
         if type(game_id) is not int or not 0x0010 <= game_id <= 0xFEFF:
             raise ValueError(f"invalid permanent Game ID {game_id!r}")
@@ -69,17 +67,21 @@ def validate(data: dict, root: Path = ROOT) -> None:
         if name.casefold() in names:
             raise ValueError(f"duplicate game name {name}")
         names.add(name.casefold())
-        if game_id <= 0x0019 and name != INITIAL_NAMES[game_id - 0x0010]:
-            raise ValueError(f"named reservation changed for 0x{game_id:04X}")
+        if game_id == 0x0010 and name != "Tic-tac-toe (Noughts and Crosses)":
+            raise ValueError("registered Game ID 0x0010 changed")
         fields = {"id", "name", "status"}
-        if status == "Reserved" and 0x0011 <= game_id <= 0x0019 and set(entry) == fields:
-            continue
         if status not in ("Registered", "Retired") or set(entry) != fields | EVIDENCE:
             raise ValueError(f"invalid status or missing evidence for {name}")
         for key in EVIDENCE:
-            _check_path(entry[key], root, external=key == "implementation")
-    if set(range(0x0010, 0x001A)) - ids:
-        raise ValueError("missing initial allocation")
+            _check_path(entry[key], root)
+    if 0x0010 not in ids:
+        raise ValueError("missing registered Game ID 0x0010")
+    template = entries[-1]
+    if (set(template) != {"id", "name", "status"} | EVIDENCE or type(template["id"]) is not int
+            or template["id"] != previous + 1 or template["id"] > 0xFEFF
+            or not isinstance(template["name"], str) or not template["name"].strip()
+            or any(template[key] not in ("...", "https://...") for key in EVIDENCE)):
+        raise ValueError("invalid next-entry template")
 
 
 def render(data: dict) -> str:
@@ -92,11 +94,12 @@ def render(data: dict) -> str:
         span = f"0x{first:04X}" if first == last else f"0x{first:04X}-0x{last:04X}"
         lines.append(f"| `{span}` | {row['purpose']} | {last - first + 1:,} |")
     lines += ["", "| Game ID | Game | Status | Evidence |", "| --- | --- | --- | --- |"]
-    for game in data["games"]:
+    for game in data["games"][:-1]:
         links = " · ".join(f"[{item}]({game[item]})" for item in
                            ("specification", "implementation", "vectors") if item in game)
         evidence = links or "-"
         lines.append(f"| `0x{game['id']:04X}` | {game['name']} | {game['status']} | {evidence} |")
+    lines += ["", f"Next entry template: `0x{data['games'][-1]['id']:04X}`."]
     return "\n" + "\n".join(lines) + "\n"
 
 

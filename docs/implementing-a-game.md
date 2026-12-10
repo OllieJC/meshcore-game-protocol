@@ -1,6 +1,6 @@
 # Implementing a game
 
-MCGP sends a small game action over a MeshCore channel. MeshCore delivers datagrams. Your game decides whether a move is legal, who can play it and what confirms it. You can implement a game in any language. [Wire specification](protocol.md)
+MCGP sends a small game action over a MeshCore channel. MeshCore delivers datagrams. Your game decides whether a move is legal, who can play it and what confirms it. You can implement a game in any language. [Wire specification](../protocol/README.md)
 
 ## Define the game
 
@@ -13,11 +13,11 @@ MCGP sends a small game action over a MeshCore channel. MeshCore delivers datagr
 
 Choose a fresh non-zero random 32-bit Match ID and agree the channel, game and roles with the other players. Encode the 10-byte header, then your game body. The turn number occupies three little-endian bytes. TURN 0 sets up the match and TURN 1 is the first action.
 
-For example, X plays Tic-tac-toe cell 4 on turn 1 and requests confirmation. Here are the complete bytes before any MeshCore framing.
+Here a player sends action byte `04` in an experimental game (`0xFF20`) and requests confirmation.
 
 ```text
-04 | 10 00 | 78 56 34 12 | 01 00 00 | 04
- A   game       match         turn     cell
+04 | 20 ff | 78 56 34 12 | 01 00 00 | 04
+ A   game       match         turn    action
 ```
 
 **To sign any TURN or ACK**, set bit `0x20`, sign the header and body exactly as they will be sent, then append the 64-byte Ed25519 result. In this example that changes the first byte from `04` to `24`. The player's existing MeshCore private key can stay on the radio. For verification, use the public key from the expected player's advert or a shared contact. No handshake is needed.
@@ -37,10 +37,10 @@ If a requested confirmation is missing, allow six minutes per send. Preserve the
 
 ## Connect a companion
 
-Use stock group datagrams. A USB flood send on test channel slot 1 has command body `3e 01 ff ff ff` followed by the complete MCGP frame. To sign, give the header and body to the stock radio signing commands before submission. Poll the inbox and validate the channel slot, outer type and data length before passing an incoming frame to the game. The radio's queue response concerns local submission. Game acceptance comes from a valid reply. [Companion command details and runnable example](meshcore-compatibility.md)
+Use stock group datagrams. A USB flood send on test channel slot 1 has command body `3e 01 ff ff ff` followed by the complete MCGP frame. To sign, give the header and body to the stock radio signing commands before submission. Poll the inbox and validate the channel slot, outer type and data length before passing an incoming frame to the game. The radio's queue response concerns local submission. Game acceptance comes from a valid reply. [Companion command details](meshcore-compatibility.md)
 
 ## Test and register
 
-Check exact frame bytes, correct and incorrect signatures, both kinds of confirmation, full matches and spectator silence. Simulate dropped moves, lost ACKs, retries, duplicates, reordering and restarting halfway through play. Compare two independent clients' accepted histories. Document hardware results separately from simulations. [Common vectors](../tests/vectors.json) · [Tic-tac-toe vectors](../games/tic-tac-toe/test-vectors.json)
+Check exact frame bytes, correct and incorrect signatures, both kinds of confirmation, full matches and spectator silence. Simulate dropped moves, lost ACKs, retries, duplicates, reordering and restarting halfway through play. Compare two independent clients' accepted histories. Document hardware results separately from simulations. [Common vectors](../protocol/test-vectors.json)
 
-Request a permanent ID with your game specification, implementation, test vectors and compatibility statement. A new game only needs a game handler and dispatcher entry. The common codec stays the same. [Registration process](../GAME_REGISTER.md#request-a-permanent-game-id)
+Request a permanent ID with your game specification, implementation, test vectors and compatibility statement. A new game only needs a game handler and dispatcher entry. Keep the game specification and its shared test vectors together. Place each language implementation and its tests in a sibling directory. Link the reference implementation in the register and any alternatives from the game specification. [Registration process](../GAME_REGISTER.md#request-a-permanent-game-id)

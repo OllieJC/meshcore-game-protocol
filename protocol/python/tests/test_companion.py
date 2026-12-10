@@ -4,15 +4,15 @@ import unittest
 
 from mcgp.companion import LinkError, UsbCompanion, flood_command
 from mcgp.protocol import MAX_SIGNED_BODY, Frame, ProtocolError
-from mcgp.tic_tac_toe import GAME_ID
 from mcgp.transport import Datagram, TransportError
 
 from wire_fixtures import PRIVATE_KEYS, PUBLIC_KEYS
 
-GAME_VECTORS = Path(__file__).resolve().parents[1] / "games/tic-tac-toe/test-vectors.json"
-MOVE = json.loads(GAME_VECTORS.read_text(encoding="utf-8"))["valid"][2]
-PAYLOAD = bytes.fromhex(MOVE["frame_hex"])
-SELF_INFO = b"\x05" + bytes(3) + PUBLIC_KEYS["X"]
+VECTORS = Path(__file__).resolve().parents[2] / "test-vectors.json"
+PACKET = next(row for row in json.loads(VECTORS.read_text())["valid"]
+              if row["name"] == "experimental acknowledged TURN")
+PAYLOAD = bytes.fromhex(PACKET["frame_hex"])
+SELF_INFO = b"\x05" + bytes(3) + PUBLIC_KEYS["A"]
 TEST_KEY = b"test key fixture"
 
 
@@ -55,19 +55,19 @@ class CompanionTests(unittest.TestCase):
             radio.send("other-channel", PAYLOAD)
 
     def test_stock_signing_preserves_the_radio_identity_and_input(self):
-        message = bytes.fromhex(MOVE["signing_bytes_hex"])
-        signature = bytes.fromhex(MOVE["signature_hex"])
+        message = bytes.fromhex(PACKET["signing_bytes_hex"])
+        signature = bytes.fromhex(PACKET["signature_hex"])
         start = b"\x13\x00\x00\x20\x00\x00"
         stream = Stream(SELF_INFO, channel_info(1), start, b"\x00", b"\x14" + signature)
         radio = UsbCompanion(stream, 1)
         radio.start()
-        self.assertEqual(radio.public_key, PUBLIC_KEYS["X"])
+        self.assertEqual(radio.public_key, PUBLIC_KEYS["A"])
         self.assertEqual(radio.sign(message), signature)
         self.assertEqual(stream.outgoing[2:], [
             host_frame(b"<", b"\x21"), host_frame(b"<", b"\x22" + message),
             host_frame(b"<", b"\x23"),
         ])
-        PRIVATE_KEYS["X"].public_key().verify(signature, message)
+        PRIVATE_KEYS["A"].public_key().verify(signature, message)
 
     def test_companion_signing_limits_and_response_sizes(self):
         message = bytes(101)  # 165-byte frame with a 64-byte trailer
@@ -99,7 +99,7 @@ class CompanionTests(unittest.TestCase):
         self.assertEqual(stream.outgoing[2:], [b"<\x01\x00\x0a"] * 9)
 
     def test_short_game_datagram_traverses_usb_without_a_signature(self):
-        payload = Frame(GAME_ID, 1, 1, b"\x04").encode()
+        payload = Frame(0xFF00, 1, 1, b"\x04").encode()
         inbound = bytes.fromhex("1b0000000143ffff0b") + payload
         stream = Stream(SELF_INFO, channel_info(1), inbound, b"\x0a")
         radio = UsbCompanion(stream, 1)
@@ -127,7 +127,7 @@ class CompanionTests(unittest.TestCase):
                 flood_command(slot, PAYLOAD, data_type)
         with self.assertRaises(ProtocolError):
             flood_command(1, b"x" * 166)
-        self.assertEqual(len(flood_command(1, Frame(GAME_ID, 1, 0, b"x" * MAX_SIGNED_BODY, signature=bytes(64)).encode())), 170)
+        self.assertEqual(len(flood_command(1, Frame(0xFF00, 1, 0, b"x" * MAX_SIGNED_BODY, signature=bytes(64)).encode())), 170)
         radio = UsbCompanion(Stream(SELF_INFO, channel_info(1), b"\x01\x03", b"\x01\x06"), 1)
         radio.start()
         with self.assertRaisesRegex(TransportError, "queue full"):

@@ -8,7 +8,7 @@ After accepting a TURN that requests confirmation, start a three-minute timer. I
 
 The timer starts when you **accept** the action, even if the first copy you receive is a retry. Another copy of that same attempt does not restart it. If the sender later retries an action you already accepted, you can immediately ACK the new attempt without applying it again. Cancel any outstanding ACK for that action. Spectators stay silent.
 
-A device can ACK sooner if the player chooses. If a reply move is impossible, ACK immediately. In Tic-tac-toe this applies to setup, where X also has the first move, and to the winning or drawing move. A TURN that does not request confirmation starts no ACK timer.
+A device can ACK sooner if the player chooses. If a reply move is impossible, ACK immediately. This can apply to setup or a terminal action. A TURN that does not request confirmation starts no ACK timer.
 
 ## When you send a move
 
@@ -27,16 +27,16 @@ A valid standalone ACK or an accepted reply TURN confirms the pending action imm
 
 | Time | Packet | What happens |
 | --- | --- | --- |
-| 0 min | X → O, TURN 1 | X plays. The first transmission is lost |
-| 6 min | X → O, TURN 1, attempt 1 | O accepts the move and starts its three-minute timer |
-| 8 min | O → X, TURN 2 | O plays two minutes later. That move acknowledges TURN 1. X cancels its retry and starts its three-minute timer for TURN 2 |
-| 11 min | X → O, ACK 2 | X is still thinking. Its device acknowledges TURN 2 automatically |
-| Later | X → O, TURN 3 | X plays. No additional ACK for TURN 2 is needed |
+| 0 min | A → B, TURN 1 | A plays. The first transmission is lost |
+| 6 min | A → B, TURN 1, attempt 1 | B accepts the move and starts its three-minute timer |
+| 8 min | B → A, TURN 2 | B plays two minutes later. That move acknowledges TURN 1. A cancels its retry and starts its three-minute timer for TURN 2 |
+| 11 min | A → B, ACK 2 | A is still thinking. Its device acknowledges TURN 2 automatically |
+| Later | A → B, TURN 3 | A plays. No additional ACK for TURN 2 is needed |
 
 If the first retry is also lost, the same exchange can happen after the final send at minute 12, with the reply at minute 14 and the automatic ACK at minute 17.
 
-Run the one-retry example with `python -m examples.tic_tac_toe --sign X O`. It uses a virtual clock and completes immediately. The same rules also allow five consecutive datagrams of the form TURN 1 →, ← TURN 2+ACK, TURN 3+ACK →, ← ACK 3, ← TURN 4. [Reference game](../README.md#run-the-reference-game)
+The same rules allow five consecutive datagrams of the form TURN 1 →, ← TURN 2+ACK, TURN 3+ACK →, ← ACK 3, ← TURN 4.
 
 ## Timers and recovery
 
-The reference client's `poll()` services both timers. Call it regularly, including while waiting for user input, and process incoming confirmations before servicing retries. The USB example adds 0-5 seconds of jitter before each retry. Match snapshots store deadlines, reserved attempts and which replies have already been issued. Restarting does not reset the attempt count or extend a saved deadline. A locally failed or uncertain submission can consume an attempt. A late retry can recover a lost ACK without changing the board. [Normative processing rules](protocol.md)
+Service local timers while waiting for user input and process incoming confirmations before servicing retries. A small amount of jitter can spread radio traffic. Persist deadlines, reserved attempts and which replies have already been issued. A restart should preserve the attempt count. A locally failed or uncertain submission can consume an attempt. A late retry can recover a lost ACK without changing game state. [Normative processing rules](../protocol/README.md)

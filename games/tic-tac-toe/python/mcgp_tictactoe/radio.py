@@ -7,7 +7,7 @@ from time import sleep
 
 from mcgp.companion import LinkError, UsbCompanion
 from mcgp.protocol import Frame, ProtocolError
-from mcgp.tic_tac_toe import Client, Match
+from mcgp_tictactoe.match import Client, Match
 from mcgp.transport import TransportError
 
 MOVES = {"X": (4, 3, 5, 7, 8), "O": (0, 1, 2, 6)}
@@ -40,7 +40,7 @@ def main() -> None:
     try:
         import serial
     except ImportError:
-        parser.exit(2, "Install the optional companion dependencies with pip install '.[companion]'.\n")
+        parser.exit(2, "Install the optional companion dependencies with pip install 'mcgp-tic-tac-toe[companion]'.\n")
     try:
         with serial.Serial(args.port, 115200, timeout=0.1, write_timeout=1) as stream:
             radio = UsbCompanion(stream, args.channel_index)

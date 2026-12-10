@@ -1,0 +1,134 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstddef>
+#include <utility>
+#include <functional>
+#include <optional>
+#include <stdexcept>
+#include <vector>
+
+namespace mcgp {
+
+using Bytes = std::vector<std::uint8_t>;
+using Signature = std::array<std::uint8_t, 64>;
+using Signer = std::function<Signature(const Bytes&)>;
+constexpr std::size_t header_size = 10;
+constexpr std::size_t max_frame_size = 165;
+constexpr std::uint8_t signed_bit = 0x20;
+enum class Operation : std::uint8_t { turn = 0, ack = 1 };
+
+struct Frame {
+    std::uint16_t game_id = 0;
+    std::uint32_t match_id = 0;
+    std::uint32_t turn = 0;
+    Bytes body;
+    Operation operation = Operation::turn;
+    bool ack_requested = false;
+    std::uint8_t attempt = 0;
+    std::optional<Signature> signature;
+};
+
+inline void validate(const Frame& f, bool signed_packet) {
+    if (f.game_id < 0x10 || f.game_id == 0xffff || !f.match_id || f.turn > 0xffffff)
+        throw std::invalid_argument("invalid game, match or turn identifier");
+    if (f.operation != Operation::turn && f.operation != Operation::ack)
+        throw std::invalid_argument("reserved operation");
+    if (f.attempt > 3 || (f.operation == Operation::ack && f.ack_requested) ||
+        (f.operation == Operation::turn && f.attempt && !f.ack_requested))
+        throw std::invalid_argument("invalid acknowledgement or attempt flags");
+    if (f.body.size() > max_frame_size - header_size - (signed_packet ? Signature{}.size() : 0))
+        throw std::invalid_argument("game body too large");
+}
+
+namespace detail {
+inline void append_le(Bytes& out, std::uint32_t value, unsigned width) {
+    for (unsigned i = 0; i < width; ++i)
+        out.push_back(static_cast<std::uint8_t>(value >> (i * 8)));
+}
+
+inline std::uint32_t read_le(const Bytes& in, unsigned offset, unsigned width) {
+    std::uint32_t value = 0;
+    for (unsigned i = 0; i < width; ++i)
+        value |= std::uint32_t(in[offset + i]) << (i * 8);
+    return value;
+}
+
+inline Bytes message(const Frame& f, bool signed_packet) {
+    validate(f, signed_packet);
+    const auto flags = (signed_packet ? signed_bit : 0) |
+                       (static_cast<unsigned>(f.operation) << 3) |
+                       (f.ack_requested ? 4 : 0) | f.attempt;
+    Bytes out{static_cast<std::uint8_t>(flags)};
+    append_le(out, f.game_id, 2);
+    append_le(out, f.match_id, 4);
+    append_le(out, f.turn, 3);
+    out.insert(out.end(), f.body.begin(), f.body.end());
+    return out;
+}
+} // namespace detail
+
+inline Bytes signing_bytes(const Frame& f) { return detail::message(f, true); }
+
+inline Bytes encode(const Frame& f) {
+    auto out = detail::message(f, f.signature.has_value());
+    if (f.signature) out.insert(out.end(), f.signature->begin(), f.signature->end());
+    return out;
+}
+
+// Structural decoding only. Verify a signed packet against the expected contact before use.
+inline Frame decode(const Bytes& raw) {
+    if (raw.size() < header_size || raw.size() > max_frame_size)
+        throw std::invalid_argument("invalid frame length");
+    const auto flags = raw.front();
+    if (flags >> 6) throw std::invalid_argument("unsupported version");
+    Frame f;
+    auto end = raw.end();
+    if (flags & signed_bit) {
+        if (raw.size() < header_size + Signature{}.size())
+            throw std::invalid_argument("truncated signature");
+        auto& sig = f.signature.emplace();
+        end -= sig.size();
+        std::copy(end, raw.end(), sig.begin());
+    }
+    f.game_id = static_cast<std::uint16_t>(detail::read_le(raw, 1, 2));
+    f.match_id = detail::read_le(raw, 3, 4);
+    f.turn = detail::read_le(raw, 7, 3);
+    f.operation = static_cast<Operation>((flags >> 3) & 3);
+    f.ack_requested = (flags & 4) != 0;
+    f.attempt = flags & 3;
+    f.body.assign(raw.begin() + header_size, end);
+    validate(f, f.signature.has_value());
+    return f;
+}
+
+inline Frame ack_for(const Frame& turn, Bytes body = {}) {
+    validate(turn, turn.signature.has_value());
+    if (turn.operation != Operation::turn || !turn.ack_requested)
+        throw std::invalid_argument("no acknowledgement requested");
+    Frame ack;
+    ack.game_id = turn.game_id;
+    ack.match_id = turn.match_id;
+    ack.turn = turn.turn;
+    ack.attempt = turn.attempt;
+    ack.operation = Operation::ack;
+    ack.body = std::move(body);
+    validate(ack, false);
+    return ack;
+}
+
+inline Frame retry(Frame f, std::uint8_t attempt, const Signer& signer = {}) {
+    validate(f, f.signature.has_value());
+    if (f.operation != Operation::turn || !f.ack_requested || attempt <= f.attempt || attempt > 3)
+        throw std::invalid_argument("retry unavailable");
+    f.attempt = attempt;
+    if (f.signature) {
+        if (!signer) throw std::invalid_argument("signed retry requires a signer");
+        f.signature = signer(signing_bytes(f));
+    }
+    return f;
+}
+
+} // namespace mcgp

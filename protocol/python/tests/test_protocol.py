@@ -11,39 +11,38 @@ from mcgp.protocol import new_match_id
 
 from wire_fixtures import PRIVATE_KEYS, PUBLIC_KEYS, seal
 
-ROOT = Path(__file__).resolve().parents[1]
+VECTORS = Path(__file__).resolve().parents[2] / "test-vectors.json"
 MID = 0x12345678
 
 
 class CodecTests(unittest.TestCase):
     def test_published_vectors(self):
-        for path in ("tests/vectors.json", "games/tic-tac-toe/test-vectors.json"):
-            vectors = json.loads((ROOT / path).read_text(encoding="utf-8"))
-            self.assertEqual(vectors["wire_version"], WIRE_VERSION)
-            auth = vectors["auth"]
-            self.assertEqual({role: key.hex() for role, key in PUBLIC_KEYS.items()}, auth["public_keys"])
-            for vector in vectors["valid"]:
-                with self.subTest(vector["name"]):
-                    frame = Frame(
-                        vector["game_id"], vector["match_id"], vector["turn"],
-                        bytes.fromhex(vector["body_hex"]), Operation(vector["operation"]),
-                        vector["ack_requested"], vector["attempt"],
-                        bytes.fromhex(vector["signature_hex"]),
-                    )
-                    if frame.signature:
-                        self.assertEqual(frame.signing_bytes().hex(), vector["signing_bytes_hex"])
-                        self.assertEqual(frame.encode()[:-64], frame.signing_bytes())
-                        self.assertEqual(seal(frame, vector["signer"]), frame)
-                    else:
-                        self.assertIsNone(vector["signer"])
-                    self.assertEqual(frame.encode().hex(), vector["frame_hex"])
-                    self.assertEqual(Frame.decode(bytes.fromhex(vector["frame_hex"])), frame)
-            for vector in vectors.get("invalid", ()):
-                with self.subTest(vector["name"]), self.assertRaises(ProtocolError):
-                    Frame.decode(bytes.fromhex(vector["frame_hex"]))
+        vectors = json.loads(VECTORS.read_text(encoding="utf-8"))
+        self.assertEqual(vectors["wire_version"], WIRE_VERSION)
+        auth = vectors["auth"]
+        self.assertEqual({role: key.hex() for role, key in PUBLIC_KEYS.items()}, auth["public_keys"])
+        for vector in vectors["valid"]:
+            with self.subTest(vector["name"]):
+                frame = Frame(
+                    vector["game_id"], vector["match_id"], vector["turn"],
+                    bytes.fromhex(vector["body_hex"]), Operation(vector["operation"]),
+                    vector["ack_requested"], vector["attempt"],
+                    bytes.fromhex(vector["signature_hex"]),
+                )
+                if frame.signature:
+                    self.assertEqual(frame.signing_bytes().hex(), vector["signing_bytes_hex"])
+                    self.assertEqual(frame.encode()[:-64], frame.signing_bytes())
+                    self.assertEqual(seal(frame, vector["signer"]), frame)
+                else:
+                    self.assertIsNone(vector["signer"])
+                self.assertEqual(frame.encode().hex(), vector["frame_hex"])
+                self.assertEqual(Frame.decode(bytes.fromhex(vector["frame_hex"])), frame)
+        for vector in vectors.get("invalid", ()):
+            with self.subTest(vector["name"]), self.assertRaises(ProtocolError):
+                Frame.decode(bytes.fromhex(vector["frame_hex"]))
 
     def test_invalid_signature_vectors_are_structurally_valid(self):
-        vectors = json.loads((ROOT / "tests/vectors.json").read_text())
+        vectors = json.loads(VECTORS.read_text())
         for row in vectors["invalid_signatures"]:
             frame = Frame.decode(bytes.fromhex(row["frame_hex"]))
             key = PRIVATE_KEYS[row["expected_signer"]].public_key()
@@ -54,7 +53,7 @@ class CodecTests(unittest.TestCase):
         body = bytes(range(64))
         frame = Frame(0xFF00, MID, 0, body)
         self.assertEqual(Frame.decode(frame.encode()).body, body)
-        signed = seal(frame, "X")
+        signed = seal(frame, "A")
         self.assertEqual(Frame.decode(signed.encode()).body, body)
         for invalid in (b"", bytes(63), bytes(65)):
             with self.assertRaises(ProtocolError):
@@ -103,7 +102,7 @@ class CodecTests(unittest.TestCase):
             self.assertEqual(len(frame.encode()), MAX_FRAME)
             self.assertEqual(Frame.decode(frame.encode()), frame)
         with self.assertRaises(ProtocolError):
-            seal(Frame(0xFFFE, MID, 1, b"x" * (MAX_SIGNED_BODY + 1)), "X")
+            seal(Frame(0xFFFE, MID, 1, b"x" * (MAX_SIGNED_BODY + 1)), "A")
         with self.assertRaises(ProtocolError):
             Frame(0xFFFE, MID, 1, b"x" * (MAX_SIGNED_BODY + 1), signature=bytes(64))
         with self.assertRaises(ProtocolError):
@@ -114,7 +113,7 @@ class CodecTests(unittest.TestCase):
                 Frame.decode(raw)
 
     def test_attempts_and_ack_payload(self):
-        frame = seal(Frame(0xFF00, MID, 1, b"\x04", ack_requested=True), "X")
+        frame = seal(Frame(0xFF00, MID, 1, b"\x04", ack_requested=True), "A")
         with self.assertRaises(ProtocolError):
             frame.retry(1)
         for attempt in range(4):
@@ -122,7 +121,7 @@ class CodecTests(unittest.TestCase):
             ack = frame.ack(b"\x0e")
             self.assertEqual(ack, Frame(0xFF00, MID, 1, b"\x0e", Operation.ACK, attempt=attempt))
             if attempt < 3:
-                next_frame = frame.retry(attempt + 1, PRIVATE_KEYS["X"].sign)
+                next_frame = frame.retry(attempt + 1, PRIVATE_KEYS["A"].sign)
                 self.assertEqual(frame.encode()[1:-64], next_frame.encode()[1:-64])
                 self.assertNotEqual(frame.signature, next_frame.signature)
                 frame = next_frame

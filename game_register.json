@@ -8,15 +8,7 @@
     {"first": 65535, "last": 65535, "purpose": "Reserved"}
   ],
   "games": [
-    {"id": 16, "name": "Tic-tac-toe (Noughts and Crosses)", "status": "Registered", "specification": "games/tic-tac-toe/README.md", "implementation": "mcgp/tic_tac_toe.py", "vectors": "games/tic-tac-toe/test-vectors.json"},
-    {"id": 17, "name": "Chess", "status": "Reserved"},
-    {"id": 18, "name": "Draughts (Checkers)", "status": "Reserved"},
-    {"id": 19, "name": "Connect Four", "status": "Reserved"},
-    {"id": 20, "name": "Reversi", "status": "Reserved"},
-    {"id": 21, "name": "Battleships", "status": "Reserved"},
-    {"id": 22, "name": "Backgammon", "status": "Reserved"},
-    {"id": 23, "name": "Go", "status": "Reserved"},
-    {"id": 24, "name": "Mancala", "status": "Reserved"},
-    {"id": 25, "name": "Nine Men's Morris", "status": "Reserved"}
+    {"id": 16, "name": "Tic-tac-toe (Noughts and Crosses)", "status": "Registered", "specification": "games/tic-tac-toe/README.md", "implementation": "games/tic-tac-toe/python/mcgp_tictactoe/match.py", "vectors": "games/tic-tac-toe/test-vectors.json"},
+    {"id": 17, "name": "...(replace this and bump this to next 'id' if adding new entry)...", "status": "...", "specification": "https://...", "implementation": "...", "vectors": "..."}
   ]
 }

@@ -1,0 +1,78 @@
+#include "cpp_test_support.hpp"
+
+using fixture::check;
+
+void check_limits() {
+    mcgp::Frame f;
+    f.game_id = 0xff00;
+    f.match_id = 1;
+    for (bool signed_packet : {false, true}) {
+        if (signed_packet) f.signature.emplace();
+        f.body.assign(signed_packet ? 91 : 155, 0xff);
+        auto wire = mcgp::encode(f);
+        check(wire.size() == 165 && mcgp::decode(wire).body == f.body, "maximum frame");
+        f.body.push_back(0);
+        try { mcgp::encode(f); } catch (const std::invalid_argument&) { continue; }
+        throw std::runtime_error("accepted oversized body");
+    }
+    for (unsigned flags = 0; flags < 256; ++flags) {
+        mcgp::Bytes wire((flags & 32) ? 74 : 10, 0);
+        wire[0] = static_cast<std::uint8_t>(flags);
+        wire[1] = 16;
+        wire[3] = 1;
+        const unsigned op = (flags >> 3) & 3;
+        const bool requested = flags & 4;
+        const bool valid = (flags >> 6) == 0 &&
+            ((op == 0 && (requested || !(flags & 3))) || (op == 1 && !requested));
+        try {
+            check(mcgp::encode(mcgp::decode(wire)) == wire && valid, "accepted invalid flags");
+        } catch (const std::invalid_argument&) { check(!valid, "rejected valid flags"); }
+    }
+}
+
+int main() try {
+    check_limits();
+    std::string mode, wire_hex;
+    while (std::cin >> mode >> wire_hex) {
+        const auto wire = fixture::bytes(wire_hex);
+        if (mode == "invalid") {
+            try { mcgp::decode(wire); } catch (const std::invalid_argument&) { continue; }
+            throw std::runtime_error("accepted malformed frame");
+        }
+        const auto decoded = mcgp::decode(wire);
+        std::string key;
+        std::cin >> key;
+        if (mode == "bad-signature") {
+            check(decoded.signature && !mcgp::verify(fixture::fixed<32>(key),
+                  mcgp::signing_bytes(decoded), *decoded.signature), "accepted invalid signature");
+            continue;
+        }
+        unsigned game, op, request, attempt;
+        std::uint32_t match, turn;
+        std::string body, signature;
+        check(mode == "valid", "unknown test command");
+        check(bool(std::cin >> game >> match >> turn >> op >> request >>
+              attempt >> body >> signature), "malformed test input");
+        mcgp::Frame expected;
+        expected.game_id = static_cast<std::uint16_t>(game);
+        expected.match_id = match;
+        expected.turn = turn;
+        expected.operation = static_cast<mcgp::Operation>(op);
+        expected.ack_requested = request != 0;
+        expected.attempt = static_cast<std::uint8_t>(attempt);
+        expected.body = fixture::bytes(body);
+        if (key != "-") {
+            expected.signature = fixture::fixed<64>(signature);
+            check(mcgp::verify(fixture::fixed<32>(key), mcgp::signing_bytes(decoded),
+                               expected.signature.value()), "signature failed");
+        }
+        check(mcgp::encode(expected) == wire && mcgp::encode(decoded) == wire, "codec mismatch");
+        check(decoded.game_id == game && decoded.match_id == match && decoded.turn == turn &&
+              decoded.operation == expected.operation && decoded.attempt == attempt &&
+              decoded.ack_requested == expected.ack_requested && decoded.body == expected.body &&
+              decoded.signature == expected.signature, "decoded fields differ");
+    }
+} catch (const std::exception& e) {
+    std::cerr << e.what() << '\n';
+    return 1;
+}

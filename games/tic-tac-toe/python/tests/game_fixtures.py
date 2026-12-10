@@ -3,7 +3,7 @@
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from mcgp.protocol import Frame
-from mcgp.tic_tac_toe import Match, actor
+from mcgp_tictactoe.match import Match, actor
 
 PRIVATE_KEYS = {
     "X": Ed25519PrivateKey.from_private_bytes(bytes(range(32))),

@@ -6,17 +6,17 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from examples.tic_tac_toe import setup
+from mcgp_tictactoe.demo import setup
 from mcgp.protocol import Frame, Operation, ProtocolError
 from mcgp.simulation import Network
-from mcgp.tic_tac_toe import Client, GAME_ID, MAX_MATCHES, Match, Pending, TurnConflict, actor
+from mcgp_tictactoe.match import Client, GAME_ID, MAX_MATCHES, Match, Pending, TurnConflict, actor
 from mcgp.transport import Datagram, TransportError
 
-from wire_fixtures import PRIVATE_KEYS, PUBLIC_KEYS, make_match, seal, turn as signed_turn
+from game_fixtures import PRIVATE_KEYS, PUBLIC_KEYS, make_match, seal, turn as signed_turn
 
 MID = 0x12345678
 GAME_VECTORS = json.loads(
-    (Path(__file__).resolve().parents[1] / "games/tic-tac-toe/test-vectors.json").read_text()
+    (Path(__file__).resolve().parents[2] / "test-vectors.json").read_text()
 )
 
 
@@ -539,7 +539,7 @@ class PersistenceTests(unittest.TestCase):
             client = Client(transport)
             client.add(match)
             init = Datagram("local", signed_turn(GAME_ID, MID, 0, ack_requested=True).encode())
-            with patch("mcgp.tic_tac_toe.os.replace", side_effect=OSError("disk issue")):
+            with patch("mcgp_tictactoe.match.os.replace", side_effect=OSError("disk issue")):
                 with self.assertRaises(OSError):
                     client.receive(init)
             self.assertEqual(match.next_turn, 0)

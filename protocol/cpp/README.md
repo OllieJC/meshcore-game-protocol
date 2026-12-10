@@ -1,0 +1,27 @@
+# MCGP for C++17
+
+Add `protocol/cpp/include` to your target's include path. The wire codec uses only the C++ standard library.
+
+```cpp
+#include <mcgp/frame.hpp>
+
+int main() {
+    mcgp::Frame turn;
+    turn.game_id = 0xff20;
+    turn.match_id = 0x12345678;
+    turn.turn = 1;
+    turn.ack_requested = true;
+    turn.body = {0x04};
+    auto bytes = mcgp::encode(turn);
+    auto received = mcgp::decode(bytes);
+    return received.body == turn.body ? 0 : 1;
+}
+```
+
+Codec errors throw `std::invalid_argument`. A signed outgoing frame sets `frame.signature = signer(mcgp::signing_bytes(frame))` before encoding. The callback can sign on a companion radio. Use `mcgp::retry(frame, attempt, signer)` to re-sign after changing the attempt. Call `mcgp::ack_for(frame)` only after game acceptance.
+
+Decoding checks structure. Check a signed frame against the expected participant's public key before using it. The optional `<mcgp/ed25519.hpp>` adapter provides `mcgp::verify(contact, signing_bytes(frame), *frame.signature)`. It uses OpenSSL's Ed25519 verification and links with `-lcrypto`. A host can supply its own verifier. [OpenSSL Ed25519](https://docs.openssl.org/3.0/man7/EVP_SIGNATURE-ED25519/)
+
+Run `python -m unittest discover -s protocol/cpp/tests -v` from the repository root with a C++17 compiler and OpenSSL development headers available. Set `CXX` to select the compiler. If OpenSSL is outside the compiler's search path, set `OPENSSL_PREFIX` to its installation prefix. Python reads the JSON vectors for the test executable.
+
+[Wire specification](../README.md) · [Shared vectors](../test-vectors.json)

@@ -1,5 +1,3 @@
-include CHANGELOG.md CONTRIBUTING.md SECURITY.md GAME_REGISTER.md game_register.json
-recursive-include docs *.md
-recursive-include games *.md *.json
-recursive-include tests *.py *.json
-include scripts/validate_register.py
+include CHANGELOG.md SECURITY.md
+include protocol/README.md protocol/test-vectors.json protocol/python/README.md
+recursive-include protocol/python/tests *.py

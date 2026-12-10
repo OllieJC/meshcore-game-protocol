@@ -4,7 +4,7 @@ This is the normative common specification for MCGP v0.0.1 alpha. Release number
 
 ## 1. Transport
 
-Send one MCGP frame in the data field of a standard MeshCore group datagram (`PAYLOAD_TYPE_GRP_DATA`, `0x06`). The decrypted envelope is `[outer type LE16][data length u8][MCGP frame]`. MeshCore handles channel encryption, routing and regional scope. Participants choose their channel and scope. For development use outer type `0xFFFF` on an agreed test channel. `0x01A0` is a proposed permanent type and requires upstream approval. [MeshCore source review](meshcore-compatibility.md)
+Send one MCGP frame in the data field of a standard MeshCore group datagram (`PAYLOAD_TYPE_GRP_DATA`, `0x06`). The decrypted envelope is `[outer type LE16][data length u8][MCGP frame]`. MeshCore handles channel encryption, routing and regional scope. Participants choose their channel and scope. For development use outer type `0xFFFF` on an agreed test channel. `0x01A0` is a proposed permanent type and requires upstream approval. [MeshCore source review](../docs/meshcore-compatibility.md)
 
 Filter by configured channel and outer type, then by Game ID and Match ID. Persist a stable local identity for the channel configuration and outer type. Local slot numbers, channel names, short hashes and regions alone are insufficient. Treat channels sharing indistinguishable keys as one channel. A channel or key change MUST NOT silently attach another channel's state.
 
@@ -84,17 +84,17 @@ Use an explicit ACK only for a local pending action that requested confirmation 
 
 If confirmation is missing, a sender MAY retry the same logical TURN. Increment the attempt for each retry and re-sign the updated packet when signed. The two-bit field represents attempts 0 through 3. It MUST NOT wrap for the same action. Receivers MUST handle all four encodings, regardless of how many retries they send themselves. Stop automatic retries once the required confirmation arrives. On exhausting the local retry policy, keep the action and report delivery as unconfirmed. A later valid ACK or reply TURN can still confirm it.
 
-**Recommended client defaults.** Allow three minutes for a reply move before sending a separate ACK. Allow six minutes per transmission and use at most two automatic retries (three sends total). The wire defines no timer, negotiation or required automatic retry count. A client MAY acknowledge sooner, wait longer, use fewer attempts or use attempt 3. Receivers MUST NOT reject an otherwise valid packet because its timing differs from their own policy. [Reliability examples](reliability.md)
+**Recommended client defaults.** Allow three minutes for a reply move before sending a separate ACK. Allow six minutes per transmission and use at most two automatic retries (three sends total). The wire defines no timer, negotiation or required automatic retry count. A client MAY acknowledge sooner, wait longer, use fewer attempts or use attempt 3. Receivers MUST NOT reject an otherwise valid packet because its timing differs from their own policy. [Reliability examples](../docs/reliability.md)
 
-Spectators follow the same validation and sequencing rules, beginning at TURN 0. They MUST NOT transmit moves or ACKs. A spectator needs the missing prefix before displaying a complete state. Recovery or private information is game-specific. [Security considerations](security.md)
+Spectators follow the same validation and sequencing rules, beginning at TURN 0. They MUST NOT transmit moves or ACKs. A spectator needs the missing prefix before displaying a complete state. Recovery or private information is game-specific. [Security considerations](../docs/security.md)
 
 ## 8. Binary example
 
-X plays the centre cell of Tic-tac-toe and asks O to confirm.
+For an experimental Game ID of `0xFF00`, the following TURN carries one opaque byte and requests confirmation. Its retry attempt is 2. The example ACK echoes that attempt and carries a two-byte game-defined body.
 
 ```text
-04 10 00 78 56 34 12 01 00 00 04    TURN 1, cell 4
-08 10 00 78 56 34 12 01 00 00       separate ACK for turn 1
+06 00 ff 78 56 34 12 03 02 01 06      TURN, body 06
+0a 00 ff 78 56 34 12 03 02 01 03 c0   ACK, body 03 c0
 ```
 
-To sign the move, change its first byte to `24`, sign the resulting 11 bytes and append the 64-byte result. To sign the ACK, change its first byte to `28`, sign its 10 bytes and append the result. [Common vectors](../tests/vectors.json) · [Tic-tac-toe vectors](../games/tic-tac-toe/test-vectors.json)
+To sign either frame, set bit 5 before signing the header and body and append the 64-byte result. Both complete encodings are in the common vectors. [Wire vectors](test-vectors.json) · [Python implementation](python/README.md) · [C++ implementation](cpp/README.md)

@@ -2,7 +2,14 @@
 
 Game ID `0x0010` · Registered for MCGP wire version 0 · Two players · Optional passive spectators
 
-The requirement keywords used in this specification follow the [common protocol](../../docs/protocol.md).
+The requirement keywords used in this specification follow the [common protocol](../../protocol/README.md).
+
+## Implementations
+
+Both implementations use the same [game vectors](test-vectors.json).
+
+- [Python client](python/README.md) with two-player simulation, interactive play, optional USB radio support, timers and saved matches.
+- [C++17 game library](cpp/README.md) for embedding an in-memory player or passive spectator in a host application.
 
 ## Setup and roles
 

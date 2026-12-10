@@ -1,0 +1,138 @@
+#pragma once
+
+#include <mcgp/frame.hpp>
+#include <string>
+#include <utility>
+
+namespace tic_tac_toe {
+
+constexpr std::uint16_t game_id = 0x0010;
+enum class Role { x, o, spectator };
+enum class Result { accepted, duplicate, conflict, ignored };
+using Verifier = std::function<bool(Role, const mcgp::Bytes&, const mcgp::Signature&)>;
+
+inline Role actor(unsigned turn) { return turn == 0 || turn % 2 ? Role::x : Role::o; }
+inline Role opponent(Role player) { return player == Role::x ? Role::o : Role::x; }
+
+// One prearranged match on one channel. The host owns routing, timers and storage.
+class Match {
+public:
+    Match(std::uint32_t id, Role role, Verifier verify = {}, mcgp::Signer sign = {},
+          bool require_signatures = false)
+        : id_(id), role_(role), verify_(std::move(verify)), sign_(std::move(sign)),
+          required_(require_signatures) {
+        if (role != Role::x && role != Role::o && role != Role::spectator)
+            throw std::invalid_argument("invalid match role");
+        if (!id || (role == Role::spectator && sign_) || (sign_ && !verify_) ||
+            (required_ && (!verify_ || (role != Role::spectator && !sign_))))
+            throw std::invalid_argument("invalid match or signing configuration");
+    }
+
+    const std::string& board() const { return board_; }
+    unsigned next_turn() const { return next_; }
+    bool awaiting_ack() const { return pending_.has_value(); }
+
+    std::string outcome() const {
+        constexpr unsigned lines[][3] = {{0,1,2}, {3,4,5}, {6,7,8}, {0,3,6},
+                                         {1,4,7}, {2,5,8}, {0,4,8}, {2,4,6}};
+        for (const auto& line : lines) {
+            const char mark = board_[line[0]];
+            if (mark != '.' && mark == board_[line[1]] && mark == board_[line[2]])
+                return std::string(1, mark);
+        }
+        return next_ == 10 ? "draw" : "";
+    }
+
+    // With no cell, send setup. After setup pass a cell from 0 to 8.
+    mcgp::Frame play(std::optional<unsigned> cell = {}, bool request_ack = true) {
+        if (role_ != actor(next_) || pending_ || !outcome().empty() ||
+            cell.has_value() != (next_ != 0) || (cell && (*cell > 8 || board_[*cell] != '.')))
+            throw std::invalid_argument("illegal local action");
+        mcgp::Frame f;
+        f.game_id = game_id;
+        f.match_id = id_;
+        f.turn = next_;
+        f.ack_requested = request_ack;
+        if (cell) f.body.push_back(static_cast<std::uint8_t>(*cell));
+        sign_local(f);
+        commit(f);
+        if (request_ack) pending_ = f;
+        return f;
+    }
+
+    // Call only with a decoded MCGP frame from this match's channel.
+    Result receive(const mcgp::Frame& f) {
+        mcgp::validate(f, f.signature.has_value());
+        if (f.game_id != game_id || f.match_id != id_ || f.turn > 9) return Result::ignored;
+        const Role owner = actor(f.turn);
+        if (f.operation == mcgp::Operation::ack) {
+            if (!pending_ || pending_->turn != f.turn || f.attempt > pending_->attempt ||
+                !f.body.empty() || !authentic(f, opponent(owner))) return Result::ignored;
+            pending_.reset();
+            return Result::accepted;
+        }
+        if (f.turn > next_ || !authentic(f, owner)) return Result::ignored;
+        if (f.turn < next_) {
+            const auto& old = history_[f.turn];
+            return old.body == f.body && old.ack_requested == f.ack_requested &&
+                   old.signature.has_value() == f.signature.has_value()
+                   ? Result::duplicate : Result::conflict;
+        }
+        if (role_ == owner || !outcome().empty()) return Result::ignored;
+        if (f.turn == 0 ? !f.body.empty() :
+            (f.body.size() != 1 || f.body[0] > 8 || board_[f.body[0]] != '.')) return Result::ignored;
+        commit(f);
+        if (pending_ && f.turn == pending_->turn + 1 && owner != role_) pending_.reset();
+        return Result::accepted;
+    }
+
+    // Optional explicit ACK for an accepted attempt. A caller can instead play a reply TURN.
+    std::optional<mcgp::Frame> acknowledge(const mcgp::Frame& f) {
+        if (!f.ack_requested || f.operation != mcgp::Operation::turn || f.turn >= next_ ||
+            role_ != opponent(actor(f.turn)) || receive(f) != Result::duplicate) return {};
+        const auto bit = 1u << f.attempt;
+        if (answered_[f.turn] & bit) return {};
+        auto reply = mcgp::ack_for(f);
+        sign_local(reply);
+        answered_[f.turn] |= bit;
+        return reply;
+    }
+
+    mcgp::Frame retry() {
+        if (!pending_) throw std::invalid_argument("no pending turn");
+        auto f = mcgp::retry(*pending_, pending_->attempt + 1, sign_);
+        if (!authentic(f, role_)) throw std::invalid_argument("incorrect local signature");
+        pending_ = f;
+        return f;
+    }
+
+private:
+    bool authentic(const mcgp::Frame& f, Role who) const {
+        if (!f.signature) return !required_;
+        return verify_ && verify_(who, mcgp::signing_bytes(f), *f.signature);
+    }
+
+    void sign_local(mcgp::Frame& f) const {
+        if (sign_) f.signature = sign_(mcgp::signing_bytes(f));
+        if (!authentic(f, role_)) throw std::invalid_argument("incorrect local signature");
+    }
+
+    void commit(const mcgp::Frame& f) {
+        history_[next_] = f;
+        if (f.turn) board_[f.body[0]] = actor(f.turn) == Role::x ? 'X' : 'O';
+        ++next_;
+    }
+
+    std::uint32_t id_;
+    Role role_;
+    Verifier verify_;
+    mcgp::Signer sign_;
+    bool required_;
+    std::string board_ = ".........";
+    unsigned next_ = 0;
+    std::array<mcgp::Frame, 10> history_{};
+    std::array<unsigned, 10> answered_{};
+    std::optional<mcgp::Frame> pending_;
+};
+
+} // namespace tic_tac_toe
