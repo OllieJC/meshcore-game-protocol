@@ -5,24 +5,24 @@ This project maintains the 16-bit Game ID namespace independently of the [MeshCo
 <!-- BEGIN GENERATED REGISTER -->
 | Range (inclusive) | Purpose | Capacity |
 | --- | --- | ---: |
-| `0x0000–0x000F` | Reserved for future protocol-level use | 16 |
-| `0x0010–0x0019` | Initial game allocations | 10 |
-| `0x001A–0xFEFF` | Available for permanent game registration | 65,254 |
-| `0xFF00–0xFFFE` | Experimental, private and testing use | 255 |
+| `0x0000-0x000F` | Reserved for future protocol-level use | 16 |
+| `0x0010-0x0019` | Initial game allocations | 10 |
+| `0x001A-0xFEFF` | Available for permanent game registration | 65,254 |
+| `0xFF00-0xFFFE` | Experimental, private and testing use | 255 |
 | `0xFFFF` | Reserved | 1 |
 
 | Game ID | Game | Status | Evidence |
 | --- | --- | --- | --- |
 | `0x0010` | Tic-tac-toe (Noughts and Crosses) | Registered | [specification](games/tic-tac-toe/README.md) · [implementation](mcgp/tic_tac_toe.py) · [vectors](games/tic-tac-toe/test-vectors.json) |
-| `0x0011` | Chess | Reserved | — |
-| `0x0012` | Draughts (Checkers) | Reserved | — |
-| `0x0013` | Connect Four | Reserved | — |
-| `0x0014` | Reversi | Reserved | — |
-| `0x0015` | Battleships | Reserved | — |
-| `0x0016` | Backgammon | Reserved | — |
-| `0x0017` | Go | Reserved | — |
-| `0x0018` | Mancala | Reserved | — |
-| `0x0019` | Nine Men's Morris | Reserved | — |
+| `0x0011` | Chess | Reserved | - |
+| `0x0012` | Draughts (Checkers) | Reserved | - |
+| `0x0013` | Connect Four | Reserved | - |
+| `0x0014` | Reversi | Reserved | - |
+| `0x0015` | Battleships | Reserved | - |
+| `0x0016` | Backgammon | Reserved | - |
+| `0x0017` | Go | Reserved | - |
+| `0x0018` | Mancala | Reserved | - |
+| `0x0019` | Nine Men's Morris | Reserved | - |
 <!-- END GENERATED REGISTER -->
 
 Only Tic-tac-toe is registered in the v0.0.1 alpha. Reserved entries have no approved wire specification and MUST NOT be used for ordinary game traffic. Retired entries remain assigned to their original format and cannot be reused.

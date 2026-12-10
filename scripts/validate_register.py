@@ -89,13 +89,13 @@ def render(data: dict) -> str:
     ]
     for row in data["ranges"]:
         first, last = row["first"], row["last"]
-        span = f"0x{first:04X}" if first == last else f"0x{first:04X}–0x{last:04X}"
+        span = f"0x{first:04X}" if first == last else f"0x{first:04X}-0x{last:04X}"
         lines.append(f"| `{span}` | {row['purpose']} | {last - first + 1:,} |")
     lines += ["", "| Game ID | Game | Status | Evidence |", "| --- | --- | --- | --- |"]
     for game in data["games"]:
         links = " · ".join(f"[{item}]({game[item]})" for item in
                            ("specification", "implementation", "vectors") if item in game)
-        evidence = links or "—"
+        evidence = links or "-"
         lines.append(f"| `0x{game['id']:04X}` | {game['name']} | {game['status']} | {evidence} |")
     return "\n" + "\n".join(lines) + "\n"
 
