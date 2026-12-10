@@ -1,0 +1,28 @@
+{
+  "wire_version": 0,
+  "game_id": 16,
+  "match_id": 305419896,
+  "valid": [
+    {"name":"initialisation with ACK request","game_id":16,"match_id":305419896,"turn":0,"operation":0,"ack_requested":true,"attempt":0,"body_hex":"","frame_hex":"04100078563412000000"},
+    {"name":"initialisation ACK","game_id":16,"match_id":305419896,"turn":0,"operation":1,"ack_requested":false,"attempt":0,"body_hex":"","frame_hex":"08100078563412000000"},
+    {"name":"X plays centre","game_id":16,"match_id":305419896,"turn":1,"operation":0,"ack_requested":true,"attempt":0,"body_hex":"04","frame_hex":"0410007856341201000004"},
+    {"name":"X retries centre","game_id":16,"match_id":305419896,"turn":1,"operation":0,"ack_requested":true,"attempt":1,"body_hex":"04","frame_hex":"0510007856341201000004"},
+    {"name":"O ACKs the retry","game_id":16,"match_id":305419896,"turn":1,"operation":1,"ack_requested":false,"attempt":1,"body_hex":"","frame_hex":"09100078563412010000"},
+    {"name":"O plays top-left and implicitly ACKs centre","game_id":16,"match_id":305419896,"turn":2,"operation":0,"ack_requested":false,"attempt":0,"body_hex":"00","frame_hex":"0010007856341202000000"}
+  ],
+  "matches": [
+    {"name":"X wins the middle row","cells":[4,0,3,1,5],"board":"OO.XXX...","result":"X"},
+    {"name":"O wins the middle row","cells":[0,3,1,4,8,5],"board":"XX.OOO..X","result":"O"},
+    {"name":"draw","cells":[0,1,2,4,3,5,7,6,8],"board":"XOXXOOOXX","result":"draw"}
+  ],
+  "spectator_trace": [
+    {"frame_hex":"0010007856341201000004","status":"ignored","board":".........","next_turn":0},
+    {"frame_hex":"04100078563412000000","status":"processed","board":".........","next_turn":1},
+    {"frame_hex":"0410007856341201000009","status":"ignored","board":".........","next_turn":1},
+    {"frame_hex":"0410007856341201000004","status":"processed","board":"....X....","next_turn":2},
+    {"frame_hex":"0510007856341201000004","status":"processed","board":"....X....","next_turn":2},
+    {"frame_hex":"0410007856341201000003","status":"conflict","board":"....X....","next_turn":2},
+    {"frame_hex":"0010007856341202000004","status":"ignored","board":"....X....","next_turn":2},
+    {"frame_hex":"0010007856341202000000","status":"processed","board":"O...X....","next_turn":3}
+  ]
+}

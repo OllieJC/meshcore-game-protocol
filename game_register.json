@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "ranges": [
+    {"first": 0, "last": 15, "purpose": "Reserved for future protocol-level use"},
+    {"first": 16, "last": 25, "purpose": "Initial game allocations"},
+    {"first": 26, "last": 65279, "purpose": "Available for permanent game registration"},
+    {"first": 65280, "last": 65534, "purpose": "Experimental, private and testing use"},
+    {"first": 65535, "last": 65535, "purpose": "Reserved"}
+  ],
+  "games": [
+    {"id": 16, "name": "Tic-tac-toe (Noughts and Crosses)", "status": "Registered", "specification": "games/tic-tac-toe/README.md", "implementation": "mcgp/tic_tac_toe.py", "vectors": "games/tic-tac-toe/test-vectors.json"},
+    {"id": 17, "name": "Chess", "status": "Reserved"},
+    {"id": 18, "name": "Draughts (Checkers)", "status": "Reserved"},
+    {"id": 19, "name": "Connect Four", "status": "Reserved"},
+    {"id": 20, "name": "Reversi", "status": "Reserved"},
+    {"id": 21, "name": "Battleships", "status": "Reserved"},
+    {"id": 22, "name": "Backgammon", "status": "Reserved"},
+    {"id": 23, "name": "Go", "status": "Reserved"},
+    {"id": 24, "name": "Mancala", "status": "Reserved"},
+    {"id": 25, "name": "Nine Men's Morris", "status": "Reserved"}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "wire_version": 0,
+  "valid": [
+    {"name":"experimental multibyte turn","game_id":65281,"match_id":4294967295,"turn":1193046,"operation":0,"ack_requested":false,"attempt":0,"body_hex":"aa","frame_hex":"0001ffffffffff563412aa"},
+    {"name":"maximum identifiers and counter","game_id":65534,"match_id":4294967295,"turn":16777215,"operation":0,"ack_requested":true,"attempt":3,"body_hex":"","frame_hex":"07feffffffffffffffff"},
+    {"name":"minimum match ID with an empty TURN","game_id":16,"match_id":1,"turn":0,"operation":0,"ack_requested":false,"attempt":0,"body_hex":"","frame_hex":"00100001000000000000"},
+    {"name":"experimental ACK with game-defined body","game_id":65280,"match_id":305419896,"turn":66051,"operation":1,"ack_requested":false,"attempt":2,"body_hex":"03c0","frame_hex":"0a00ff7856341203020103c0"}
+  ],
+  "invalid": [
+    {"name":"truncated header","frame_hex":"001000010000000000"},
+    {"name":"unsupported version 1","frame_hex":"40100001000000000000"},
+    {"name":"reserved operation 2","frame_hex":"10100001000000000000"},
+    {"name":"ACK requests ACK","frame_hex":"0c100001000000000000"},
+    {"name":"retry without an ACK request","frame_hex":"01100001000000000000"},
+    {"name":"reserved protocol-level Game ID","frame_hex":"000f0001000000000000"},
+    {"name":"reserved Game ID FFFF","frame_hex":"00ffff01000000000000"},
+    {"name":"zero Match ID","frame_hex":"00100000000000000000"}
+  ]
+}

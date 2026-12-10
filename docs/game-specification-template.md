@@ -1,0 +1,45 @@
+# Game name
+
+State the proposed Game ID, supported MCGP wire versions, ruleset revision and registration status. Explain compatibility between versions and link to the implementation and machine-readable test vectors.
+
+## Rules and players
+
+Describe the objective, player count, role names, board or public state representation, and how players and spectators join. Declare any hidden information and what spectators are allowed to see.
+
+## Match initialisation
+
+Define who selects the Match ID, how participants agree on roles, what TURN 0 means, its exact bytes and the resulting initial state. Specify any setup acknowledgement and when players can start.
+
+## Game-specific payloads
+
+| Operation | Action | Offset within body | Width | Encoding and valid values |
+| --- | --- | ---: | ---: | --- |
+| TURN | Initialisation | | | |
+| TURN | Action | | | |
+| ACK | Acceptance | | | |
+
+Specify exact lengths, byte order, enum meanings, invalid encodings and extension policy. Distinguish authoritative inputs from derived state.
+
+## Turn sequencing and actions
+
+For each state and turn, specify the expected actor, legal moves, validation order and deterministic results. Define who can submit game control actions and how concurrent decisions become a single sequence. Explain conflict and out-of-order handling.
+
+## Acknowledgements
+
+State when ACKs are permitted or required, the expected responders, how the sender recognises them, which actions can be confirmed implicitly and what later action provides the evidence. Define quorum rules where applicable.
+
+## Completion
+
+List terminal states, tie-breaking rules and whether the last TURN should request an ACK. Explain what state remains accessible after completion and how to start a new match.
+
+## Persistence and recovery
+
+Specify required retained state, how missing or conflicting records are handled, offline rejoining, and how a spectator recovers gaps. Define any state transfer and how to validate its contents.
+
+## Security
+
+Document trust assumptions, bindings between players and actions, authentication of ACKs, replay handling, confidentiality and hidden information requirements. State what a malicious participant can do.
+
+## Examples and test vectors
+
+Give full hexadecimal MCGP frames for initialisation, actions, ACKs, retries and malformed inputs. Show a complete game including expected state or history after each action. Link the machine-readable vectors, runnable implementation and test instructions.
