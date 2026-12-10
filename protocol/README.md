@@ -22,14 +22,20 @@ All integers are unsigned and all multi-byte fields are little-endian. One frame
 | 10 + body length | 1 | ACK digest, present only when bit 4 is set |
 | End minus 64 | 64 | Ed25519 signature, present only when bit 5 is set |
 
-| Bits | Mask | Meaning |
-| --- | --- | --- |
-| 7-6 | `0xC0` | Wire version. MUST be zero |
-| 5 | `0x20` | Signature present |
-| 4 | `0x10` | ACK digest present in this reply |
-| 3 | `0x08` | Operation. Clear = TURN, set = ACK |
-| 2 | `0x04` | Request confirmation of this TURN. MUST be clear on ACK |
-| 1-0 | `0x03` | Attempt. 0 = first transmission, 1-3 = retries. ACK echoes the received attempt |
+### Flags byte
+
+Read the binary masks from bit 7 on the left to bit 0 on the right. A `1` in a mask marks a bit belonging to that field.
+
+| Bits | Field | Binary mask | Hex mask | Encoded values |
+| --- | --- | --- | --- | --- |
+| 7–6 | Wire version | `1100 0000` | `0xC0` | MUST be `00` for wire version 0 |
+| 5 | Signature | `0010 0000` | `0x20` | `0` = absent, `1` = final 64 bytes are the signature |
+| 4 | ACK digest | `0001 0000` | `0x10` | `0` = absent, `1` = one digest byte follows the game body, before any signature |
+| 3 | Operation | `0000 1000` | `0x08` | `0` = TURN, `1` = standalone ACK |
+| 2 | ACK requested | `0000 0100` | `0x04` | `0` = no request, `1` = request confirmation of this TURN. MUST be `0` on ACK |
+| 1–0 | Attempt | `0000 0011` | `0x03` | `00` = initial send, `01` = first retry, `10` = second retry, `11` = third retry. An ACK echoes the received attempt |
+
+For example, `0011 0100` (`0x34`) is a signed TURN on its first transmission. Bit 4 includes a digest of the preceding TURN that this move acknowledges. Bit 2 asks the other player to acknowledge the new move.
 
 A TURN with the request bit clear MUST have attempt zero. An ACK has an empty body unless the game defines one. The game body takes the bytes between the header and the flagged trailers. Both flags are independent. Receivers MUST reject frames too short for their flags.
 
