@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def compile_driver(component: Path, directory: str) -> Path:
     exe = Path(directory) / "vectors"
     flags = shlex.split(os.environ.get("CXX", "c++"))
-    flags += ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-pedantic",
+    flags += ["-std=gnu++11", "-Wall", "-Wextra", "-Werror", "-pedantic",
               "-I", str(ROOT / "protocol/cpp/include"), "-I", str(component / "cpp/include"),
               "-I", str(ROOT / "scripts")]
     prefix = os.environ.get("OPENSSL_PREFIX")

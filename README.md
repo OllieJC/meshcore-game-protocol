@@ -13,7 +13,7 @@ The common header is 10 bytes. Multi-byte integers are little-endian. TURN carri
 | Implementation | Use |
 | --- | --- |
 | [Python 3.10+](protocol/python/README.md) | Install with `python -m pip install .`. Includes the codec, simulated transport and a USB companion adapter. |
-| [C++17](protocol/cpp/README.md) | Add `protocol/cpp/include` to the include path and include `<mcgp/frame.hpp>`. The codec is header-only. |
+| [GNU C++11](protocol/cpp/README.md) | Add `protocol/cpp/include` to the include path and include `<mcgp/frame.hpp>`. The codec is header-only. |
 
 MeshCore handles encryption, channel selection and regional routing. MCGP uses the stock group datagram payload (`0x06`). Use outer data type `0xFFFF` for isolated development. Permanent type `0x01A0` remains a proposal. Physical radio interoperability is unverified. [Compatibility review](docs/meshcore-compatibility.md) · [Draft allocation request](docs/meshcore-allocation.md)
 

@@ -6,7 +6,6 @@
 #include <cstddef>
 #include <utility>
 #include <functional>
-#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -22,6 +21,41 @@ constexpr std::uint8_t ack_digest_bit = 0x10;
 constexpr std::size_t ack_digest_size = 4;
 enum class Operation : std::uint8_t { turn = 0, ack = 1 };
 
+// C++11 optional value for the codec and game APIs. Stores the value inline.
+template<typename T>
+class Optional {
+public:
+    Optional() = default;
+    Optional(T value) : value_(std::move(value)), present_(true) {}
+
+    bool has_value() const { return present_; }
+    explicit operator bool() const { return present_; }
+    void reset() { value_ = T{}; present_ = false; }
+    T& emplace() {
+        value_ = T{};
+        present_ = true;
+        return value_;
+    }
+
+    T& value() { require_value(); return value_; }
+    const T& value() const { require_value(); return value_; }
+    T& operator*() { return value(); }
+    const T& operator*() const { return value(); }
+    T* operator->() { return &value(); }
+    const T* operator->() const { return &value(); }
+
+    friend bool operator==(const Optional& a, const Optional& b) {
+        return a.present_ == b.present_ && (!a.present_ || a.value_ == b.value_);
+    }
+
+private:
+    void require_value() const {
+        if (!present_) throw std::logic_error("empty optional value");
+    }
+    T value_{};
+    bool present_ = false;
+};
+
 struct Frame {
     std::uint16_t game_id = 0;
     std::uint32_t match_id = 0;
@@ -30,8 +64,8 @@ struct Frame {
     Operation operation = Operation::turn;
     bool ack_requested = false;
     std::uint8_t attempt = 0;
-    std::optional<Signature> signature;
-    std::optional<std::uint32_t> ack_digest;
+    Optional<Signature> signature;
+    Optional<std::uint32_t> ack_digest;
 };
 
 inline std::uint32_t payload_digest(const Bytes& body) {

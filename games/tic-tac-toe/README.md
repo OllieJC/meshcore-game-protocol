@@ -9,7 +9,7 @@ The requirement keywords used in this specification follow the [common protocol]
 Both implementations use the same [game vectors](test-vectors.json).
 
 - [Python client](python/README.md) with two-player simulation, interactive play, optional USB radio support, timers and saved matches.
-- [C++17 game library](cpp/README.md) for embedding an in-memory player or passive spectator in a host application.
+- [GNU C++11 game library](cpp/README.md) for embedding an in-memory player or passive spectator in a host application.
 
 ## Setup and roles
 

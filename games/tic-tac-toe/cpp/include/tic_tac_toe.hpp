@@ -44,7 +44,7 @@ public:
     }
 
     // With no cell, send setup. After setup pass a cell from 0 to 8.
-    mcgp::Frame play(std::optional<unsigned> cell = {}, bool request_ack = true) {
+    mcgp::Frame play(mcgp::Optional<unsigned> cell = {}, bool request_ack = true) {
         if (role_ != actor(next_) || pending_ || !outcome().empty() ||
             cell.has_value() != (next_ != 0) || (cell && (*cell > 8 || board_[*cell] != '.')))
             throw std::invalid_argument("illegal local action");
@@ -91,7 +91,7 @@ public:
     }
 
     // Optional explicit ACK for an accepted attempt. A caller can instead play a reply TURN.
-    std::optional<mcgp::Frame> acknowledge(const mcgp::Frame& f) {
+    mcgp::Optional<mcgp::Frame> acknowledge(const mcgp::Frame& f) {
         if (!f.ack_requested || f.operation != mcgp::Operation::turn || f.turn >= next_ ||
             role_ != opponent(actor(f.turn)) || receive(f) != Result::duplicate) return {};
         const auto bit = 1u << f.attempt;
@@ -137,7 +137,7 @@ private:
     unsigned next_ = 0;
     std::array<mcgp::Frame, 10> history_{};
     std::array<unsigned, 10> answered_{};
-    std::optional<mcgp::Frame> pending_;
+    mcgp::Optional<mcgp::Frame> pending_;
 };
 
 } // namespace tic_tac_toe

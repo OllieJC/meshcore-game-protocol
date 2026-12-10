@@ -6,7 +6,7 @@ This first alpha defines MCGP wire version 0 for asynchronous turn-based games o
 
 Tic-tac-toe is the first registered game (`0x0010`). Its ordinary move fits in 11 bytes, or 75 when signed before MeshCore overhead. The Python 3.10+ reference includes an interactive terminal game and a simulated two-player match with a passive spectator. The release includes the independent Game ID register, developer guide, game template and machine-readable interoperability vectors.
 
-The common codec is available in Python and C++17. Game implementations, examples and vectors live with their individual game specification. The register links one reference implementation per game. [Component tests and verification commands](../CONTRIBUTING.md#maintainer-checks)
+The common codec is available in Python and GNU C++11. Game implementations, examples and vectors live with their individual game specification. The register links one reference implementation per game. [Component tests and verification commands](../CONTRIBUTING.md#maintainer-checks)
 
 The test suite exercises packet loss, duplicate delivery, reordering and state recovery. The optional USB companion example uses verified stock firmware commands and simulated serial exchanges. Physical radio interoperability remains unverified.
 

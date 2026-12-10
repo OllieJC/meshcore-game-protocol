@@ -26,9 +26,9 @@ int main(int argc, char** argv) try {
     const auto x = fixture::fixed<32>(argv[4]), o = fixture::fixed<32>(argv[5]);
     mcgp::Signer signer;
     if (policy != "plain" && role != Role::spectator)
-        signer = [role](const auto& data) { return sign_fixture(role, data); };
+        signer = [role](const mcgp::Bytes& data) { return sign_fixture(role, data); };
     tic_tac_toe::Match match(static_cast<std::uint32_t>(std::stoul(argv[2])), role,
-        [&](Role who, const auto& data, const auto& sig) {
+        [&](Role who, const mcgp::Bytes& data, const mcgp::Signature& sig) {
             return mcgp::verify(who == Role::x ? x : o, data, sig);
         }, signer, policy == "required", std::string(argv[6]) == "1");
 
@@ -37,7 +37,7 @@ int main(int argc, char** argv) try {
         if (command == "play") {
             int cell, request;
             std::cin >> cell >> request;
-            std::optional<unsigned> position;
+            mcgp::Optional<unsigned> position;
             if (cell >= 0) position = static_cast<unsigned>(cell);
             std::cout << fixture::hex(mcgp::encode(match.play(position, request != 0)));
         } else if (command == "retry") {

@@ -2,6 +2,21 @@
 
 using fixture::check;
 
+void check_optional_trailers() {
+    mcgp::Frame original;
+    original.game_id = 0xff00;
+    original.match_id = 1;
+    original.operation = mcgp::Operation::ack;
+    original.ack_digest = 0u;  // Acknowledges an empty setup payload.
+    original.signature.emplace();
+    auto copy = original;
+    copy.ack_digest.reset();
+    copy.signature.reset();
+    check(mcgp::encode(copy).front() == 0x08, "cleared trailers still present");
+    check(mcgp::encode(original).front() == 0x38, "clearing a copy changed the original");
+    check(original.ack_digest.has_value() && *original.ack_digest == 0, "lost zero CRC");
+}
+
 void check_limits() {
     mcgp::Frame f;
     f.game_id = 0xff00;
@@ -10,7 +25,8 @@ void check_limits() {
     for (bool signed_packet : {false, true}) {
         if (signed_packet) f.signature.emplace();
         for (bool digest : {false, true}) {
-            f.ack_digest = digest ? std::optional<std::uint32_t>(0xffffffffu) : std::nullopt;
+            if (digest) f.ack_digest = 0xffffffffu;
+            else f.ack_digest.reset();
             f.body.assign((signed_packet ? 91 : 155) - (digest ? 4 : 0), 0xff);
             auto wire = mcgp::encode(f);
             check(wire.size() == 165 && mcgp::decode(wire).body == f.body, "maximum frame");
@@ -36,6 +52,7 @@ void check_limits() {
 }
 
 int main() try {
+    check_optional_trailers();
     check_limits();
     std::string mode, wire_hex;
     while (std::cin >> mode >> wire_hex) {

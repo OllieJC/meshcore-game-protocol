@@ -25,6 +25,6 @@ python -m unittest discover -s games/tic-tac-toe/cpp/tests -v
 python -m mcgp_tictactoe.demo --sign O
 ```
 
-The C++ tests use the system C++17 compiler and OpenSSL development headers. Set `OPENSSL_PREFIX` when needed, for example to the path reported by `brew --prefix openssl` on macOS. Only the optional crypto adapter and its tests need OpenSSL. Python 3.10+ reads the shared JSON vectors.
+The C++ tests use the system C++ compiler in GNU C++11 mode (`-std=gnu++11`) and OpenSSL development headers. Set `OPENSSL_PREFIX` when needed, for example to the path reported by `brew --prefix openssl` on macOS. Only the optional crypto adapter and its tests need OpenSSL. Python 3.10+ reads the shared JSON vectors.
 
 For a wire change, update the specification, implementations and vectors together. Include the old and new byte sequences. For transport changes, record simulated and physical results separately, including any firmware and radio models tested. Contributions use the project's [MIT licence](LICENSE).
