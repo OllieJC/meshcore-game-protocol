@@ -1,6 +1,6 @@
 # Draft MeshCore allocation request
 
-The upstream register permits experimental use of `0xFF00–0xFFFF` and asks projects to demonstrate a working implementation before requesting a permanent group data type. The reviewed table on 10 December 2026 contained no entry covering `0x01A0`. This request is unsubmitted and the number requires upstream approval. See the [source review](meshcore-compatibility.md) and [upstream register](https://github.com/meshcore-dev/MeshCore/blob/main/docs/number_allocations.md).
+The upstream register permits experimental use of `0xFF00-0xFFFF` and asks projects to demonstrate a working implementation before requesting a permanent group data type. The reviewed table on 10 December 2026 contained no entry covering `0x01A0`. This request is unsubmitted and the number requires upstream approval. See the [source review](meshcore-compatibility.md) and [upstream register](https://github.com/meshcore-dev/MeshCore/blob/main/docs/number_allocations.md).
 
 ## Proposed title
 
@@ -17,13 +17,13 @@ diff --git a/docs/number_allocations.md b/docs/number_allocations.md
 @@ -26,3 +26,4 @@
  | 0180            | meshseq                     | gurton-thego@proton.me — https://github.com/gurton-thego/meshseq  |
  | 0190            | Meshage                     | meshage@slackspace.net - https://meshage.me                       |
-+| 01A0            | MeshCore Game Protocol      | https://github.com/OllieJC — https://github.com/OllieJC/meshcore-game-protocol |
++| 01A0            | MeshCore Game Protocol      | https://github.com/OllieJC - https://github.com/OllieJC/meshcore-game-protocol |
  | FF00 - FFFF     | -reserved for testing/dev-  |                                                                   |
 ```
 
 ## Proposed description
 
-> MeshCore Game Protocol (MCGP) defines compact datagrams for asynchronous turn-based games over stock MeshCore group data. Please allocate group data type `0x01A0`. A single type covers independently developed games because the MCGP header carries its own Game ID, Match ID, turn number and operation. No game-specific firmware changes are required.
+> MeshCore Game Protocol (MCGP) defines compact datagrams for asynchronous turn-based games over stock MeshCore group data. Please allocate group data type `0x01A0`. A single type covers independently developed games because the MCGP header carries its own Game ID, Match ID, turn number and operation. Game packets can carry Ed25519 signatures with existing MeshCore identities. No game-specific firmware changes are required.
 >
 > The v0.0.1 alpha includes Tic-tac-toe, a runnable two-player and spectator simulation, and an optional stock USB companion adapter. Automated tests exercise packet loss, duplication, reordering and recovery. The companion adapter has been checked against upstream source and simulated serial responses. Physical radio interoperability is unverified.
 >

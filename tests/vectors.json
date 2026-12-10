@@ -1,19 +1,197 @@
 {
   "wire_version": 0,
+  "auth": {
+    "public_keys": {
+      "X": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "O": "29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7"
+    }
+  },
   "valid": [
-    {"name":"experimental multibyte turn","game_id":65281,"match_id":4294967295,"turn":1193046,"operation":0,"ack_requested":false,"attempt":0,"body_hex":"aa","frame_hex":"0001ffffffffff563412aa"},
-    {"name":"maximum identifiers and counter","game_id":65534,"match_id":4294967295,"turn":16777215,"operation":0,"ack_requested":true,"attempt":3,"body_hex":"","frame_hex":"07feffffffffffffffff"},
-    {"name":"minimum match ID with an empty TURN","game_id":16,"match_id":1,"turn":0,"operation":0,"ack_requested":false,"attempt":0,"body_hex":"","frame_hex":"00100001000000000000"},
-    {"name":"experimental ACK with game-defined body","game_id":65280,"match_id":305419896,"turn":66051,"operation":1,"ack_requested":false,"attempt":2,"body_hex":"03c0","frame_hex":"0a00ff7856341203020103c0"}
+    {
+      "name": "experimental multibyte turn",
+      "game_id": 65281,
+      "match_id": 4294967295,
+      "turn": 1193046,
+      "operation": 0,
+      "ack_requested": false,
+      "attempt": 0,
+      "body_hex": "aa",
+      "signer": "O",
+      "signing_bytes_hex": "2001ffffffffff563412aa",
+      "signature_hex": "6d96b04c72a8bb6b994df59c51eb314236c27624de1c026855cc32568088f79d174e3b8b730a6d510781f1db3b6381de75e4d403219f5bf6ecc538434d8d7103",
+      "frame_hex": "2001ffffffffff563412aa6d96b04c72a8bb6b994df59c51eb314236c27624de1c026855cc32568088f79d174e3b8b730a6d510781f1db3b6381de75e4d403219f5bf6ecc538434d8d7103"
+    },
+    {
+      "name": "maximum identifiers and counter",
+      "game_id": 65534,
+      "match_id": 4294967295,
+      "turn": 16777215,
+      "operation": 0,
+      "ack_requested": true,
+      "attempt": 3,
+      "body_hex": "",
+      "signer": "X",
+      "signing_bytes_hex": "27feffffffffffffffff",
+      "signature_hex": "42488357139d5cfdc0b2ae8d256876aa474ae2db5b8d980b519a182314e0dc857a752903e6ed5d2d26352d45c5326fb78c8a830ef2c23812fbf0f6cb88dfad03",
+      "frame_hex": "27feffffffffffffffff42488357139d5cfdc0b2ae8d256876aa474ae2db5b8d980b519a182314e0dc857a752903e6ed5d2d26352d45c5326fb78c8a830ef2c23812fbf0f6cb88dfad03"
+    },
+    {
+      "name": "minimum match ID with an empty TURN",
+      "game_id": 16,
+      "match_id": 1,
+      "turn": 0,
+      "operation": 0,
+      "ack_requested": false,
+      "attempt": 0,
+      "body_hex": "",
+      "signer": "X",
+      "signing_bytes_hex": "20100001000000000000",
+      "signature_hex": "cc41a0044c1c99b257017976854ce6590d424dfecbb4f5e95d6aeb3079ab8224f1fb1025836b568334110d7fcd36beab8eed14854d0747cb076bbbf9a53a0003",
+      "frame_hex": "20100001000000000000cc41a0044c1c99b257017976854ce6590d424dfecbb4f5e95d6aeb3079ab8224f1fb1025836b568334110d7fcd36beab8eed14854d0747cb076bbbf9a53a0003"
+    },
+    {
+      "name": "experimental acknowledged TURN",
+      "game_id": 65280,
+      "match_id": 305419896,
+      "turn": 66051,
+      "operation": 0,
+      "ack_requested": true,
+      "attempt": 2,
+      "body_hex": "06",
+      "signer": "X",
+      "signing_bytes_hex": "2600ff7856341203020106",
+      "signature_hex": "8d929e1c8ab3be663fb1d2e747bd7dc16cd64fb2c326b200890f0bfb521dfa5d81a2ae1ff4a7317efaf8077b0b191bdccca5c621413bcafdd5f92c5fddf60901",
+      "frame_hex": "2600ff78563412030201068d929e1c8ab3be663fb1d2e747bd7dc16cd64fb2c326b200890f0bfb521dfa5d81a2ae1ff4a7317efaf8077b0b191bdccca5c621413bcafdd5f92c5fddf60901"
+    },
+    {
+      "name": "experimental ACK with game-defined body",
+      "game_id": 65280,
+      "match_id": 305419896,
+      "turn": 66051,
+      "operation": 1,
+      "ack_requested": false,
+      "attempt": 2,
+      "body_hex": "03c0",
+      "signer": "O",
+      "signing_bytes_hex": "2a00ff7856341203020103c0",
+      "signature_hex": "e8d9f152ddade1afe11a9e09db20cd58c803b6fb7de011cd2a8e612301597048cea90450f8b9ff5bc506901dc44b4b4e797541fee4ad058ea24bc71bbcc0ad05",
+      "frame_hex": "2a00ff7856341203020103c0e8d9f152ddade1afe11a9e09db20cd58c803b6fb7de011cd2a8e612301597048cea90450f8b9ff5bc506901dc44b4b4e797541fee4ad058ea24bc71bbcc0ad05"
+    },
+    {
+      "name": "experimental multibyte turn (unsigned)",
+      "game_id": 65281,
+      "match_id": 4294967295,
+      "turn": 1193046,
+      "operation": 0,
+      "ack_requested": false,
+      "attempt": 0,
+      "body_hex": "aa",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "0001ffffffffff563412aa"
+    },
+    {
+      "name": "maximum identifiers and counter (unsigned)",
+      "game_id": 65534,
+      "match_id": 4294967295,
+      "turn": 16777215,
+      "operation": 0,
+      "ack_requested": true,
+      "attempt": 3,
+      "body_hex": "",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "07feffffffffffffffff"
+    },
+    {
+      "name": "minimum match ID with an empty TURN (unsigned)",
+      "game_id": 16,
+      "match_id": 1,
+      "turn": 0,
+      "operation": 0,
+      "ack_requested": false,
+      "attempt": 0,
+      "body_hex": "",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "00100001000000000000"
+    },
+    {
+      "name": "experimental acknowledged TURN (unsigned)",
+      "game_id": 65280,
+      "match_id": 305419896,
+      "turn": 66051,
+      "operation": 0,
+      "ack_requested": true,
+      "attempt": 2,
+      "body_hex": "06",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "0600ff7856341203020106"
+    },
+    {
+      "name": "experimental ACK with game-defined body (unsigned)",
+      "game_id": 65280,
+      "match_id": 305419896,
+      "turn": 66051,
+      "operation": 1,
+      "ack_requested": false,
+      "attempt": 2,
+      "body_hex": "03c0",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "0a00ff7856341203020103c0"
+    }
   ],
   "invalid": [
-    {"name":"truncated header","frame_hex":"001000010000000000"},
-    {"name":"unsupported version 1","frame_hex":"40100001000000000000"},
-    {"name":"reserved operation 2","frame_hex":"10100001000000000000"},
-    {"name":"ACK requests ACK","frame_hex":"0c100001000000000000"},
-    {"name":"retry without an ACK request","frame_hex":"01100001000000000000"},
-    {"name":"reserved protocol-level Game ID","frame_hex":"000f0001000000000000"},
-    {"name":"reserved Game ID FFFF","frame_hex":"00ffff01000000000000"},
-    {"name":"zero Match ID","frame_hex":"00100000000000000000"}
+    {
+      "name": "truncated signature trailer",
+      "frame_hex": "201000010000000000001d77a26f8cf2093ac80bcd5d749ed310e781aaf0bb915f0515f762e430214ae1f62a48a36caf7424b3d76b29569db3eefa8a3e9fe4804a0d9db62a26d4b8f9"
+    },
+    {
+      "name": "unsupported version 1",
+      "frame_hex": "601000010000000000001d77a26f8cf2093ac80bcd5d749ed310e781aaf0bb915f0515f762e430214ae1f62a48a36caf7424b3d76b29569db3eefa8a3e9fe4804a0d9db62a26d4b8f909"
+    },
+    {
+      "name": "reserved operation 2",
+      "frame_hex": "301000010000000000001d77a26f8cf2093ac80bcd5d749ed310e781aaf0bb915f0515f762e430214ae1f62a48a36caf7424b3d76b29569db3eefa8a3e9fe4804a0d9db62a26d4b8f909"
+    },
+    {
+      "name": "ACK requests ACK",
+      "frame_hex": "2c1000010000000000001d77a26f8cf2093ac80bcd5d749ed310e781aaf0bb915f0515f762e430214ae1f62a48a36caf7424b3d76b29569db3eefa8a3e9fe4804a0d9db62a26d4b8f909"
+    },
+    {
+      "name": "retry requires an ACK request",
+      "frame_hex": "211000010000000000001d77a26f8cf2093ac80bcd5d749ed310e781aaf0bb915f0515f762e430214ae1f62a48a36caf7424b3d76b29569db3eefa8a3e9fe4804a0d9db62a26d4b8f909"
+    },
+    {
+      "name": "reserved protocol-level Game ID",
+      "frame_hex": "200f00010000000000001d77a26f8cf2093ac80bcd5d749ed310e781aaf0bb915f0515f762e430214ae1f62a48a36caf7424b3d76b29569db3eefa8a3e9fe4804a0d9db62a26d4b8f909"
+    },
+    {
+      "name": "reserved Game ID FFFF",
+      "frame_hex": "20ffff010000000000001d77a26f8cf2093ac80bcd5d749ed310e781aaf0bb915f0515f762e430214ae1f62a48a36caf7424b3d76b29569db3eefa8a3e9fe4804a0d9db62a26d4b8f909"
+    },
+    {
+      "name": "zero Match ID",
+      "frame_hex": "201000000000000000001d77a26f8cf2093ac80bcd5d749ed310e781aaf0bb915f0515f762e430214ae1f62a48a36caf7424b3d76b29569db3eefa8a3e9fe4804a0d9db62a26d4b8f909"
+    }
+  ],
+  "invalid_signatures": [
+    {
+      "name": "incorrect signature trailer",
+      "frame_hex": "2001ffffffffff563412aa6d96b04c72a8bb6b994df59c51eb314236c27624de1c026855cc32568088f79d174e3b8b730a6d510781f1db3b6381de75e4d403219f5bf6ecc538434d8d7102",
+      "expected_signer": "O"
+    },
+    {
+      "name": "valid signature from the other player",
+      "frame_hex": "2001ffffffffff563412aa6d96b04c72a8bb6b994df59c51eb314236c27624de1c026855cc32568088f79d174e3b8b730a6d510781f1db3b6381de75e4d403219f5bf6ecc538434d8d7103",
+      "expected_signer": "X"
+    }
   ]
 }

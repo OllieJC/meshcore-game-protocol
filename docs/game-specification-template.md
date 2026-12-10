@@ -8,7 +8,7 @@ Describe the objective, player count, role names, board or public state represen
 
 ## Match initialisation
 
-Define who selects the Match ID, how participants agree on roles, what TURN 0 means, its exact bytes and the resulting initial state. Specify any setup acknowledgement and when players can start.
+Define who selects the Match ID, how participants assign roles and associate contact keys with any signing players, what TURN 0 means, its exact bytes and the resulting initial state. Specify any setup acknowledgement and when players can start.
 
 ## Game-specific payloads
 
@@ -26,7 +26,7 @@ For each state and turn, specify the expected actor, legal moves, validation ord
 
 ## Acknowledgements
 
-State when ACKs are permitted or required, the expected responders, how the sender recognises them, which actions can be confirmed implicitly and what later action provides the evidence. Define quorum rules where applicable.
+State when ACKs are permitted or required, the expected responders, when a normal reply TURN confirms the prior action and when a separate ACK is needed. Define quorum rules where applicable.
 
 ## Completion
 
@@ -38,8 +38,8 @@ Specify required retained state, how missing or conflicting records are handled,
 
 ## Security
 
-Document trust assumptions, bindings between players and actions, authentication of ACKs, replay handling, confidentiality and hidden information requirements. State what a malicious participant can do.
+State whether signing is required, optional or unused, and how the receiver identifies the expected signer. Document trust assumptions, bindings between players and actions, authentication of ACKs, replay handling, confidentiality and hidden information requirements. State what a malicious participant can do.
 
 ## Examples and test vectors
 
-Give full hexadecimal MCGP frames for initialisation, actions, ACKs, retries and malformed inputs. Show a complete game including expected state or history after each action. Link the machine-readable vectors, runnable implementation and test instructions.
+Give full hexadecimal MCGP frames for initialisation, actions, ACKs, retries and malformed inputs. For signed packets include test public keys, signing inputs and invalid-signature cases. Show a complete game including expected state or history after each action. Link the machine-readable vectors, runnable implementation and test instructions.

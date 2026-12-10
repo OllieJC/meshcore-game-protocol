@@ -5,11 +5,21 @@ from pathlib import Path
 from time import monotonic, sleep
 
 from mcgp.companion import LinkError, UsbCompanion
-from mcgp.protocol import ProtocolError
+from mcgp.protocol import Frame, ProtocolError
 from mcgp.tic_tac_toe import Client, Match
 from mcgp.transport import TransportError
 
 MOVES = {"X": (4, 3, 5, 7, 8), "O": (0, 1, 2, 6)}
+
+
+def contact_key(value: str) -> bytes:
+    try:
+        key = bytes.fromhex(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected a 32-byte public key in hex") from exc
+    if len(key) != 32:
+        raise argparse.ArgumentTypeError("expected a 32-byte public key in hex")
+    return key
 
 
 def main() -> None:
@@ -18,6 +28,11 @@ def main() -> None:
     parser.add_argument("role", choices=("X", "O", "S"))
     parser.add_argument("match_id", type=lambda value: int(value, 0), help="shared non-zero 32-bit ID")
     parser.add_argument("--channel-index", required=True, type=int, help="configured test channel slot")
+    parser.add_argument("--x-key", type=contact_key, help="verified X radio public key in hex")
+    parser.add_argument("--o-key", type=contact_key, help="verified O radio public key in hex")
+    parser.add_argument("--sign", action="store_true", help="sign this player's TURNs and ACKs")
+    parser.add_argument("--require-signatures", action="store_true",
+                        help="require both players to sign every TURN and ACK")
     parser.add_argument("--state", required=True, type=Path, help="local state file for this participant")
     parser.add_argument("--moves", type=int, nargs="+", choices=range(9), help="scripted cell order")
     args = parser.parse_args()
@@ -29,7 +44,15 @@ def main() -> None:
         with serial.Serial(args.port, 115200, timeout=0.1, write_timeout=1) as stream:
             radio = UsbCompanion(stream, args.channel_index)
             radio.start()
-            match = Match(args.match_id, args.role, channel=radio.channel, path=args.state)
+            expected = {"X": args.x_key, "O": args.o_key}
+            if args.role in expected:
+                if expected[args.role] not in (None, radio.public_key):
+                    raise ProtocolError("connected companion does not match the selected player key")
+                expected[args.role] = radio.public_key
+            signing = args.role != "S" and (args.sign or args.require_signatures)
+            match = Match(args.match_id, args.role, channel=radio.channel,
+                          x_key=expected["X"], o_key=expected["O"], path=args.state,
+                          require_signatures=args.require_signatures, signer=radio.sign if signing else None)
             client = Client(radio)
             client.add(match)
             print("USB companion connected. Keep running to service late retries. Ctrl+C exits.")
@@ -46,8 +69,16 @@ def run(client: Client, match: Match, radio: UsbCompanion, moves: list[int] | No
     while True:
         for datagram in radio.poll():
             try:
-                if client.receive(datagram) == "conflict":
+                pending = match.pending
+                result = client.receive(datagram, defer_ack=True)
+                if result == "conflict":
                     raise ProtocolError("conflicting turn received. Check the match with the other player.")
+                if result == "processed":
+                    response = Frame.decode(datagram.payload)
+                    trust = "verified signature" if response.signature else "unsigned"
+                    print(f"Received {response.operation.name} {response.turn} ({trust}).")
+                    if pending and match.pending is None:
+                        print(f"Turn {pending.turn} confirmed.")
             except LinkError:
                 raise
             except TransportError as exc:

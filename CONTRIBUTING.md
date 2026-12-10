@@ -7,6 +7,7 @@ Use British English in documentation. Include the old and new byte sequences whe
 Check changes from the repository root on Python 3.10 or later.
 
 ```sh
+python -m pip install '.[signing]'
 python -m unittest discover -s tests -v
 python -m scripts.validate_register
 python -m examples.tic_tac_toe

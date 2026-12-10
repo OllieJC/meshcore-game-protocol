@@ -66,4 +66,7 @@ class RegisterTests(unittest.TestCase):
         folder = ROOT / "games/tic-tac-toe"
         documented = re.findall(r"\| `([0-9a-f]{20,22})` \|", (folder / "README.md").read_text())
         vectors = json.loads((folder / "test-vectors.json").read_text())
-        self.assertEqual(documented, [row["frame_hex"] for row in vectors["valid"]])
+        self.assertEqual(documented, [row["frame_hex"] for row in vectors["valid"] if row["signer"] is None])
+        signed = re.findall(r"^([0-9a-f]{150})$", (folder / "README.md").read_text(), re.M)
+        self.assertEqual(signed, [next(row["frame_hex"] for row in vectors["valid"]
+                                       if row["name"] == "X plays centre")])

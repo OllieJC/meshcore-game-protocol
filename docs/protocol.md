@@ -1,105 +1,98 @@
 # MCGP wire protocol version 0
 
-This is the normative common protocol for the MeshCore Game Protocol (MCGP) v0.0.1 alpha. The release version and the two-bit wire version are independent. The individual game specification supplies rules, participants, action encodings and acknowledgement policy.
+This is the normative common specification for MCGP v0.0.1 alpha. Release numbers and wire versions are independent. The words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY have their BCP 14 meanings when capitalised. [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) · [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)
 
-The requirement keywords MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, NOT RECOMMENDED, MAY and OPTIONAL have the meanings in BCP 14 when they appear in all capitals. [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) · [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)
+## 1. Transport
 
-## 1. Transport and channel binding
+Send one MCGP frame in the data field of a standard MeshCore group datagram (`PAYLOAD_TYPE_GRP_DATA`, `0x06`). The decrypted envelope is `[outer type LE16][data length u8][MCGP frame]`. MeshCore handles channel encryption, routing and regional scope. Participants choose their channel and scope. For development use outer type `0xFFFF` on an agreed test channel. `0x01A0` is a proposed permanent type and requires upstream approval. [MeshCore source review](meshcore-compatibility.md)
 
-One MCGP frame occupies the data field of one MeshCore group datagram (`PAYLOAD_TYPE_GRP_DATA`, `0x06`). For the decrypted MeshCore transport envelope, the radio supplies:
-
-```text
-MeshCore group data    [outer data type: LE16][data length: u8][MCGP frame]
-MCGP frame                                                    [10-byte header][game body]
-```
-
-The frame MUST be 10–165 bytes long. The game body can occupy at most 155 bytes. Implementations MUST also respect any smaller transport limit, and MUST discard a truncated or oversized frame rather than applying a fragment. Version 0 defines no fragmentation or padding.
-
-The outer group data type `0xFFFF` is permitted for MeshCore development and testing. Use it on an isolated channel agreed by the participants. `0x01A0` is a proposed permanent type and MUST NOT be used as an MCGP allocation until upstream approves it. The outer type is distinct from the [Game ID](../GAME_REGISTER.md), which is inside the frame. Filter by the configured outer type and MeshCore channel before decoding MCGP. The development namespace is shared with other applications, so a syntactically valid frame alone MUST NOT authorise a match.
-
-MeshCore provides shared-key channel encryption and regional routing. MCGP imposes no channel name, region, key or frequency. A local channel binding MUST consistently identify the MeshCore channel configuration and accepted outer data type across reconnects. Local slot numbers can differ between clients or change on one radio. A one-byte channel hash, name, local slot number or region alone is insufficient as a stable identity. Treat configurations sharing an indistinguishable group key as one channel or use different keys. Changes to a binding MUST NOT silently attach old state to another channel or namespace. [MeshCore source review](meshcore-compatibility.md)
+Filter by configured channel and outer type, then by Game ID and Match ID. Persist a stable local identity for the channel configuration and outer type. Local slot numbers, channel names, short hashes and regions alone are insufficient. Treat channels sharing indistinguishable keys as one channel. A channel or key change MUST NOT silently attach another channel's state.
 
 ## 2. Common header
 
-All integer fields are unsigned. Multi-byte integers MUST use little-endian encoding. Offsets are zero-based, with no alignment bytes or inner length prefix.
+All integers are unsigned and all multi-byte fields are little-endian. One frame is 10-165 bytes. Respect any smaller transport limit. Send a complete frame in one datagram, without fragmentation, padding or an inner length field.
 
-| Offset | Bytes | Field | Value |
-| ---: | ---: | --- | --- |
-| 0 | 1 | Flags | Version, operation, ACK requested, attempt |
-| 1 | 2 | Game ID | Game namespace from the [MCGP game register](../GAME_REGISTER.md) |
-| 3 | 4 | Match ID | Non-zero random instance identifier |
-| 7 | 3 | Turn number | 0 for initialisation, 1–`0xFFFFFF` for subsequent transitions |
-| 10 | 0–155 | Game body | Remaining bytes of the datagram, as defined by the game and operation |
+| Offset | Bytes | Field |
+| ---: | ---: | --- |
+| 0 | 1 | Flags |
+| 1 | 2 | Game ID |
+| 3 | 4 | Match ID, non-zero |
+| 7 | 3 | Turn number |
+| 10 | variable | Game body, defined by the game and operation |
+| End minus 64 | 64 | Ed25519 signature, present only when bit 5 is set |
 
-```text
-Bit         7   6    5   4   3    2    1   0
-            version  operation    A    attempt
-```
-
-| Bits | Field | Version-zero values |
+| Bits | Mask | Meaning |
 | --- | --- | --- |
-| 7–6 | Version | 0. Values 1–3 are reserved |
-| 5–3 | Operation | 0 = TURN, 1 = ACK. Values 2–7 are reserved |
-| 2 | ACK requested (A) | Boolean on TURN. MUST be zero on ACK |
-| 1–0 | Attempt | 0 = initial send, 1 = first retry, 2 = second retry, 3 = third retry. ACK echoes the received TURN attempt |
+| 7-6 | `0xC0` | Wire version. MUST be zero |
+| 5 | `0x20` | Signature present |
+| 4-3 | `0x18` | Operation. 0 = TURN, 1 = ACK, 2 and 3 reserved |
+| 2 | `0x04` | Request confirmation of this TURN. MUST be clear on ACK |
+| 1-0 | `0x03` | Attempt. 0 = first transmission, 1-3 = retries. ACK echoes the received attempt |
 
-`flags = (version << 6) | (operation << 3) | (A << 2) | attempt`.
+A TURN with the request bit clear MUST have attempt zero. An ACK has an empty body unless the game defines one. The game body can occupy 155 bytes, or 91 bytes when signed. Signed frames MUST be at least 74 bytes.
 
-A TURN with A clear MUST have attempt 0. An ACK body MUST be empty unless the game specification defines a body and its validation rules. A generic codec MAY expose the ACK body opaquely. It is the game's responsibility to accept or discard it.
+Discard unsupported versions or operations, malformed or oversized frames, unknown or unauthorised matches, and traffic for unsupported, reserved or unassigned games. Do not reply or change state. Game IDs `0x0000-0x000F` and `0xFFFF` MUST NOT carry game traffic. Experimental game formats require prior agreement. A generic codec can expose a structurally valid ID and leave dispatch to the game registry. [Game register](../GAME_REGISTER.md)
 
-Receivers MUST discard unsupported versions and operations, malformed frames, Match ID zero and traffic addressed to reserved, unassigned or unsupported Game IDs without replying or changing match state. Game IDs `0x0000–0x000F` and `0xFFFF` MUST NOT be used for game traffic. The nine names reserved in the register have no approved wire behaviour. A codec can decode a structurally valid ID while leaving the registry and installed-game check to dispatch. Experimental IDs require explicit local agreement on the game format.
+## 3. Optional signatures
 
-## 3. Matches and sequencing
+Each game defines when a player may sign or when a signature is required. The same rule encodes a signed TURN and a signed ACK.
 
-The match key is the tuple (local channel binding, Game ID, Match ID). The creator MUST draw a uniformly random non-zero 32-bit Match ID using a secure random source and avoid all locally known IDs for that binding and game, including retained completed matches. Peers MUST NOT replace an existing match on receiving another initialisation. Initialisations with identical encodings can be indistinguishable when IDs collide. If participants detect a collision, they MUST use a fresh ID for the new match and keep the histories separate. A Match ID confers no authority.
+1. Set `0x20` in the flags byte and encode the 10-byte header and game body.
+2. Sign those exact bytes with the sender's existing MeshCore private key using ordinary Ed25519.
+3. Append the raw 64-byte signature. That is the complete packet.
 
-TURN 0 MUST initialise a match once. The game specification MUST define the initial state, who can initialise, the exact TURN 0 body and how participants and roles are established. Configuration out of band is valid. A datagram cannot enrol a local player or spectator without the game's authorisation or local opt-in. Games MAY define acknowledgement of initialisation separately from acknowledgement of a move.
+On receipt, if `0x20` is set, verify the final 64 bytes against **all preceding bytes of this frame** using the expected player's full 32-byte MeshCore public key. Apps can obtain that key from an existing advert or standard contact sharing and associate it with the role locally. There is no MCGP handshake, key field or extra signing input. A retry changes the flags byte, so sign the updated frame. [Ed25519](https://www.rfc-editor.org/rfc/rfc8032#section-5.1)
 
-After accepting TURN 0, game transitions MUST be numbered contiguously from 1. A valid pass or other control action, if the game defines one, consumes a turn. Receivers MUST apply only the next expected TURN after validating the action and the actor under the game's rules. An ACK MUST NOT consume a turn, apply a move or create a match. Each TURN belongs to exactly one logical action at its number. If a game supports simultaneous decisions, its spec must explain how they become ordered transitions.
+If the bit is clear, every byte after the header is game data. If the match requires signatures, discard a frame with the bit clear. If the bit is set and the key is unavailable or verification fails, the receiver MUST NOT apply the action, acknowledge it or use it to confirm delivery. Show a reply as signed only after successful verification. Under a policy that accepts unsigned packets, an unsigned reply provides no proof of who sent it.
 
-A game specification MUST define its terminal conditions. After completion, receivers MUST NOT accept new TURNs for the match. They MAY still identify duplicates, acknowledge previously accepted TURNs and resolve unconfirmed delivery. A match MUST end by `0xFFFFFF`. Turn numbers MUST NOT wrap or be reused. Continuing play requires a fresh Match ID and TURN 0 using whatever continuity rules the game defines. No common invitation, synchronisation, resignation or end operation is defined.
+## 4. Starting and ending a match
 
-## 4. TURN processing and persistent state
+The match key is (channel and outer type, Game ID, Match ID). The creator MUST choose a uniformly random non-zero 32-bit Match ID using a secure random source and avoid IDs already known in that context, including retained completed matches. TURN 0 initialises the game once. The game defines the setup body, authorisation, participants, role assignment and initial state. Participants can arrange these outside MCGP. Receiving a datagram MUST NOT enrol a player or spectator without authorisation.
 
-A sender MUST validate and commit its own logical action before submitting it and retain the same frame fields across attempts, except for the attempt bits. A receiver MUST validate the action against its match and commit it before issuing any acknowledgement. Persistent implementations MUST commit durably before sending a TURN or acknowledging acceptance. Maintain enough local state to distinguish accepted duplicates from conflicts after reconnects and restarts.
+On an ID collision, keep the existing history and start the new match with a fresh ID. Identical initialisations can be indistinguishable. Use fresh IDs even when the same players move between channels.
 
-| Received TURN | Required outcome |
+After TURN 0, number actions contiguously from 1. Exactly one logical action occupies each number. The game defines valid actions, expected actors, how concurrent decisions are ordered and when play ends. A pass consumes a turn if the game defines it. An ACK never consumes a turn. Reject new actions once the game ends, but allow confirmations and duplicates of previously accepted actions. End the match by `0xFFFFFF`. The counter MUST NOT wrap. Further play requires a fresh match.
+
+## 5. Receiving a TURN
+
+Validate the header, match, actor, signature policy and game body. A sender MUST commit its own legal action before sending it. A receiver MUST commit a valid action before confirming it.
+
+| Received turn | Receiver action |
 | --- | --- |
-| Expected number, valid body, actor and state | Commit once. Apply the game's ACK rules |
-| Already committed, same body and ACK policy | Keep state unchanged. A permitted ACK may confirm the received attempt |
-| Already committed, different body or ACK policy | Keep the accepted action. Report or record a conflict locally. Do not ACK the conflicting action |
-| Higher than expected | Do not commit or ACK. A client MAY discard it or buffer it with strict length, count and lifetime bounds. Revalidate it after filling the gap |
-| Unknown match, illegal action or malformed frame | Discard without a reply. A game may allow valid TURN 0 to start a locally authorised match |
-| History no longer available for an old TURN | Discard without a reply. Never infer past acceptance from a turn number alone |
+| Next expected and legal | Commit once and apply the game's confirmation rule |
+| Already accepted, same logical action | Leave the game state alone. A designated participant may ACK this attempt |
+| Already accepted, conflicting action | Keep the first accepted action, surface the conflict locally and do not ACK the alternative |
+| Future turn | Do not commit or ACK. Discard or keep a bounded buffer and revalidate after filling the gap |
+| Illegal action or old turn with no retained record | Discard without replying |
 
-The duplicate comparison excludes attempt and lower-layer metadata. For a given match, compare the original game bytes and request bit for that turn. Processing attempt 3 before attempt 0 is valid. Losing or receiving duplicates of any attempt never authorises applying the action again. On detecting conflicting histories, peers SHOULD stop automatic progression and reconcile out of band with the original accepted records, or start a fresh match. Changing the payload on retransmission cannot repair a conflict.
+For a given match and turn, a retry MUST preserve its game body, actor, signing choice and ACK request. Compare those fields after validation. Attempt number and signature bytes can change across transmissions. A retry can arrive before the original. On conflict, peers SHOULD pause and compare their accepted histories out of band or start a fresh match.
 
-Keep game state, channel binding, role assignments, accepted action records, pending delivery and ACK suppression information for the configured match lifetime. Bound stored matches, future turns and retained history. If a large game retires history, it MUST retain its next expected turn and refuse to ACK turns it can no longer verify. When a match is retired locally, clients SHOULD retain the key or an equivalent tombstone through their retention window and MUST NOT automatically reinstall it from unsolicited traffic. There is no common state transfer or guaranteed catch-up.
+Keep role assignments, signing policy and known player keys with match state, accepted actions, pending delivery and which attempts were answered. Persistent clients MUST save acceptance before transmitting a move or a confirmation and preserve retry limits across restarts. Bound stored history, pending frames and active matches. A client that expires history MUST remember its next turn and discard duplicates it can no longer check. Retiring a match SHOULD prevent unsolicited traffic from reopening it.
 
-## 5. Confirmations and retry attempts
+## 6. Acknowledging an accepted turn
 
-When A is set, an ACK confirms game-level acceptance after validation and commit. Copy the TURN's Game ID, Match ID, turn number and attempt, set operation to ACK, clear A, and encode any game-defined ACK body. Only a participant designated by the game MAY acknowledge. Apply the session's role and identity checks wherever the game has verifiable evidence. Spectators MUST NOT transmit ACKs. ACKs MUST NOT request further ACKs or start their own retry cycle. Games and implementations SHOULD suppress repeated ACKs for the same attempt and keep total replies per TURN bounded.
+When a TURN requests confirmation, the game designates who can answer. A player can confirm in either of two ways.
 
-A sender MUST associate an explicit ACK with a local ACK-requested action and a submitted or possibly submitted attempt of that action. A valid ACK for an earlier attempt can still confirm the action after a retry or final timeout. Ignore ACKs for unknown or unrequested actions, later unsent attempts, invalid bodies and unexpected participants when identifiable. Duplicate ACKs have no effect. Each confirmation applies to the referenced action and game-defined participant only. A multiplayer game MUST define the required responders and how the sender distinguishes them whenever attribution or a quorum matters. Multiple identical ACKs cannot establish a quorum.
+- **Reply with a TURN.** If the game defines the next legal move as evidence of accepting the previous move, send it normally. The recipient MUST validate and commit it before counting the confirmation. “TURN+ACK” describes what that one TURN does. It needs no extra flag, operation or body byte. Its request bit asks for confirmation of its own action.
+- **Reply with an ACK.** After accepting the action, copy its Game ID, Match ID, turn number and attempt. Set operation to ACK and clear the request bit. Apply the game's signing policy to this ACK independently. A player can send the ACK now and play later.
 
-A game MAY use a valid, committed subsequent TURN as an implicit acknowledgement. Its rules MUST identify which earlier action and which participant the subsequent TURN confirms. Missing, invalid, uncommitted or duplicate TURNs cannot create new confirmation. Group datagrams contain no verified sender, so context-only acknowledgements are cooperative assertions. Games using verifiable participant bindings MUST ignore evidence from an unexpected participant. [Security considerations](security.md)
+Games MUST specify which subsequent move confirms which action, when a separate ACK is needed and which participant each reply represents. Multiplayer games MUST define how to recognise each required responder. One reply cannot prove acceptance by every player. An invalid, unexpected, future or duplicate move cannot supply new implicit confirmation. Spectators MUST NOT reply. An ACK MUST NOT request or trigger another ACK.
 
-A sender MAY retry an ACK-requested TURN while sufficient confirmation is missing. Increment the attempt by one for each retry, with a maximum of three retries. A submission whose outcome is uncertain MAY consume its attempt. Persist attempts conservatively so a restart cannot reset the counter or change a previously sent action. Senders SHOULD use increasing backoff with random jitter and respect radio capacity, queue backpressure and applicable airtime constraints. Changing the attempt usually bypasses MeshCore's content-based duplicate cache, with no guarantee of reception.
+Use an explicit ACK only for a local pending action that requested confirmation and an attempt that might already have been sent. Ignore unknown, duplicate, late-for-another-turn or unexpected ACKs. A delayed valid ACK for an earlier attempt of the same pending action still counts. Responders SHOULD send at most one separate ACK per received attempt.
 
-After the final response window, the sender MUST stop retransmitting the TURN and report its delivery as **unconfirmed** if the expected evidence is still missing. It MUST retain its accepted local action and MUST NOT infer rejection, roll back, or substitute another action at that turn. A late valid explicit or implicit acknowledgement can still resolve uncertainty for a retained action. [Reliability guidance](reliability.md)
+## 7. Retrying and observing
 
-## 6. Spectators
+If confirmation is missing, the sender MAY retransmit the same action with the next attempt number. Allow at most three retries. Use increasing backoff with jitter and account for radio congestion. After the last response window, stop sending and mark delivery **unconfirmed**. Keep the local action. A later valid move or ACK can still confirm it. [Reliability examples](reliability.md)
 
-A spectator MAY join an authorised match as a read-only listener and reconstruct the public game state from a contiguous history beginning at TURN 0. Spectators MUST NOT apply a TURN twice, send TURNs on behalf of players or send ACKs. Their presence or absence MUST NOT affect progress or confirmation. Gaps require later receipt of the missing turns or game-defined recovery. Late or incomplete observation does not establish the complete state. Public and hidden information remains governed by the game.
+Spectators follow the same validation and sequencing rules, beginning at TURN 0. They MUST NOT transmit moves or ACKs. A spectator needs the missing prefix before displaying a complete state. Recovery or private information is game-specific. [Security considerations](security.md)
 
-## 7. Binary example
+## 8. Binary example
 
-Tic-tac-toe Game ID `0x0010`, Match ID `0x12345678`, turn 1 and centre cell `04`:
+X plays the centre cell of Tic-tac-toe and asks O to confirm.
 
 ```text
-04 10 00 78 56 34 12 01 00 00 04   TURN, ACK requested, attempt 0
-05 10 00 78 56 34 12 01 00 00 04   TURN retry, attempt 1
-09 10 00 78 56 34 12 01 00 00      ACK for attempt 1
+04 10 00 78 56 34 12 01 00 00 04    TURN 1, cell 4
+08 10 00 78 56 34 12 01 00 00       separate ACK for turn 1
 ```
 
-The [common test vectors](../tests/vectors.json) include malformed frames and integer boundaries. The [Tic-tac-toe vectors](../games/tic-tac-toe/test-vectors.json) include complete games and a spectator receive trace.
+To sign the move, change its first byte to `24`, sign the resulting 11 bytes and append the 64-byte result. To sign the ACK, change its first byte to `28`, sign its 10 bytes and append the result. [Common vectors](../tests/vectors.json) · [Tic-tac-toe vectors](../games/tic-tac-toe/test-vectors.json)

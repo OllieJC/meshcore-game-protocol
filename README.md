@@ -8,26 +8,37 @@ MCGP is an open protocol for asynchronous turn-based multiplayer games over Mesh
 
 ```text
 Offset   0         1           3              7           10
-         [ Flags ][ Game ID  ][ Match ID    ][ Turn     ][ Game body … ]
-Bytes       1         2             4             3           0–155
+         [ Flags ][ Game ID  ][ Match ID    ][ Turn     ][ Game body ][ Optional signature ]
+Bytes       1         2             4             3           variable       0 or 64
 ```
 
-All multi-byte integers are little-endian. Version 0 defines `TURN` and optional `ACK`. A Tic-tac-toe move uses 11 bytes before MeshCore overhead. An ACK confirms an accepted action and can use just the 10-byte header. Retries preserve the action and duplicate delivery never applies it twice.
+All multi-byte integers are little-endian. There are two operations, TURN and ACK. A Tic-tac-toe move takes 11 bytes and an ACK takes 10. The next legal move can acknowledge the previous one, so two players can exchange moves without a separate ACK each time.
+
+**To sign a TURN or ACK**, set bit `0x20`, sign the header and body with your existing MeshCore private key, and append the 64-byte signature. The receiver verifies it with your known public key from an advert or shared contact. Each game decides whether signatures are required or players can choose. No handshake is needed.
 
 MCGP uses MeshCore's standard group datagrams (`PAYLOAD_TYPE_GRP_DATA`, `0x06`). Stock compatible firmware handles encryption, channels and regional routing. Development uses the shared MeshCore test type `0xFFFF` on an isolated channel. The project proposes `0x01A0` for permanent use. It requires upstream approval.
 
 ## Run the reference game
 
-Use Python 3.10 or newer from the repository root. The simulations use only the standard library.
+With Python 3.10 or newer, you can run the game directly from this directory.
 
 ```sh
 python -m examples.tic_tac_toe
 python -m examples.tic_tac_toe --interactive
+```
+
+The simulation prints the packets exchanged by two players, including a lost setup ACK, a retry and moves that confirm earlier turns. A passive spectator reconstructs the final board. Interactive mode lets two people play from one terminal.
+
+To exercise optional signatures and run the maintainer checks, install the signing extra. In this example only O signs, so you can compare both reply sizes on the same board.
+
+```sh
+python -m pip install '.[signing]'
+python -m examples.tic_tac_toe --sign O
 python -m unittest discover -s tests -v
 python -m scripts.validate_register
 ```
 
-The scripted simulation exercises a lost ACK, a retry, duplicate delivery and implicit acknowledgement before both players and a passive spectator agree on the result. Interactive mode lets two players enter moves from one terminal. See the [stock USB companion example](docs/meshcore-compatibility.md#optional-usb-demonstration) for an optional radio setup.
+For a physical radio setup, see the [stock USB companion example](docs/meshcore-compatibility.md#optional-usb-demonstration).
 
 ## Implement or register a game
 
@@ -41,6 +52,6 @@ The scripted simulation exercises a lost ACK, a retry, duplicate delivery and im
 | [Reliability](docs/reliability.md) and [security](docs/security.md) | Design for gaps, retries and shared-channel trust |
 | [MeshCore review](docs/meshcore-compatibility.md) and [draft allocation request](docs/meshcore-allocation.md) | Check stock firmware support and allocation status |
 
-Develop new games with an experimental Game ID in `0xFF00–0xFFFE`. Request permanent registration once there is a written specification, a working implementation and test evidence. [Contributing](CONTRIBUTING.md)
+Develop new games with an experimental Game ID in `0xFF00-0xFFFE`. Request permanent registration once there is a written specification, a working implementation and test evidence. [Contributing](CONTRIBUTING.md)
 
 The specifications, register, documentation, examples and reference implementation are covered by the [MIT licence](LICENSE), including use in commercial, proprietary and open-source clients.

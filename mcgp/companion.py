@@ -4,7 +4,7 @@ from hashlib import sha256
 from time import monotonic
 from typing import Protocol
 
-from .protocol import Frame, HEADER_SIZE, MAX_FRAME, ProtocolError
+from .protocol import Frame, MAX_FRAME, MIN_FRAME, ProtocolError, SIGNATURE_SIZE
 from .transport import Datagram, TransportError
 
 DEV_DATA_TYPE = 0xFFFF
@@ -47,6 +47,7 @@ class UsbCompanion:
         self.stream = stream
         self.channel_index = channel_index
         self._channel: str | None = None
+        self._public_key: bytes | None = None
         self.data_type = data_type
 
     @property
@@ -55,14 +56,38 @@ class UsbCompanion:
             raise LinkError("start the companion before using its channel")
         return self._channel
 
+    @property
+    def public_key(self) -> bytes:
+        if self._public_key is None:
+            raise LinkError("start the companion before using its identity")
+        return self._public_key
+
     def start(self) -> None:
-        self._channel = None
-        self._request(b"\x01" + bytes(7) + b"MCGP", (0x05,))
+        self._channel = self._public_key = None
+        identity = self._request(b"\x01" + bytes(7) + b"MCGP", (0x05,))
+        if len(identity) < 36 or not any(identity[4:36]):
+            raise LinkError("invalid companion public key")
         info = self._request(bytes((0x1F, self.channel_index)), (0x12,))
         if len(info) != 50 or info[1] != self.channel_index or not any(info[34:50]):
             raise LinkError("invalid or unconfigured companion channel")
-        digest = sha256(b"MCGP channel binding\x00" + info[34:50]).hexdigest()
-        self._channel = f"meshcore-{self.data_type:04x}-{digest}"
+        fingerprint = sha256(b"MCGP channel binding\x00" + info[34:50]).hexdigest()
+        self._channel = f"meshcore-{self.data_type:04x}-{fingerprint}"
+        self._public_key = identity[4:36]
+
+    def sign(self, message: bytes) -> bytes:
+        """Use the radio's existing Ed25519 identity via the stock signing commands."""
+        if self._public_key is None:
+            raise LinkError("start the companion before signing")
+        if not isinstance(message, bytes) or not MIN_FRAME <= len(message) <= MAX_FRAME - SIGNATURE_SIZE:
+            raise ProtocolError("invalid companion signing input length")
+        start = self._request(b"\x21", (0x13,))
+        if len(start) != 6 or int.from_bytes(start[2:6], "little") < len(message):
+            raise LinkError("companion signing buffer cannot hold the input")
+        self._request(b"\x22" + message, (0x00,))
+        response = self._request(b"\x23", (0x14,))
+        if len(response) != SIGNATURE_SIZE + 1:
+            raise LinkError("invalid companion signature length")
+        return response[1:]
 
     def send(self, channel: str, payload: bytes) -> None:
         if channel != self.channel:
@@ -81,7 +106,7 @@ class UsbCompanion:
                 length = frame[8]
                 if (frame[4] == self.channel_index
                         and int.from_bytes(frame[6:8], "little") == self.data_type
-                        and HEADER_SIZE <= length <= MAX_FRAME and len(frame) == 9 + length):
+                        and MIN_FRAME <= length <= MAX_FRAME and len(frame) == 9 + length):
                     datagrams.append(Datagram(channel, frame[9:]))
         return datagrams
 

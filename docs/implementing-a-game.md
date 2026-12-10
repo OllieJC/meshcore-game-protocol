@@ -1,48 +1,46 @@
 # Implementing a game
 
-MCGP carries small deterministic game actions inside standard MeshCore group datagrams. The [wire specification](protocol.md) supplies the binary envelope and processing rules. Your game supplies the legal actions, match setup and participant rules. Any programming language with byte arrays and unsigned integer operations can implement it.
+MCGP sends a small game action over a MeshCore channel. MeshCore delivers datagrams. Your game decides whether a move is legal, who can play it and what confirms it. You can implement a game in any language. [Wire specification](protocol.md)
 
-## Start with the rules
+## Define the game
 
-Use a private experimental Game ID in `0xFF00–0xFFFE`, for example `0xFF20`. All test peers must agree on the ID and payload format. On actual MeshCore radios, also agree to use the separate outer type `0xFFFF` on an isolated test channel. The two numbers have different roles.
+1. Pick an experimental Game ID in `0xFF00-0xFFFE`. Share it and your draft rules with your test peers. The MeshCore outer type for development is a separate number, `0xFFFF`.
+2. Specify TURN 0, the player roles, how to identify the actor of each TURN or ACK and when the game ends. Use the smallest body that completely describes each action. Document lengths, byte order, valid values and state transitions.
+3. Decide whether to require signatures, offer them to players or leave them unused. A shared channel permits reading the traffic. Only verification against the expected player's known key establishes who signed a reply.
+4. Decide what counts as acceptance. In alternating games the next legal move can confirm the previous one. For multiplayer games, name the required responders and explain how a receiver distinguishes them. For spectators, define how to observe public state starting from setup. [Game specification template](game-specification-template.md)
 
-Fill in the [game specification template](game-specification-template.md). Define how many players may join, who is allowed to initialise, how seats are assigned and which seat can act at each turn. An out-of-band invitation can convey the channel binding, Game ID, fresh random Match ID and roles. For games with multiple active players, agree how to order actions and how to determine which peers must accept them. Explain how each spectator is authorised, joins and reconstructs public state.
+## Send one packet
 
-Design the smallest deterministic payload that expresses each action. Specify exact byte lengths, ranges, enum values and any game-specific little-endian integers. If a game needs a pass or resignation, define it as an action in the TURN body. Specify the effect of every action on the state and precisely when the match ends. Keep storage and computation bounded for invalid inputs as well as valid ones.
+Choose a fresh non-zero random 32-bit Match ID and agree the channel, game and roles with the other players. Encode the 10-byte header, then your game body. The turn number occupies three little-endian bytes. TURN 0 sets up the match and TURN 1 is the first action.
 
-## Encode, validate and apply
-
-Write and read the common header using explicit offsets and little-endian integers. Some languages have no 24-bit integer type. For a turn number `t`, encode the three bytes as `t & 255`, `(t >> 8) & 255` and `(t >> 16) & 255`. Decode as `byte[7] | (byte[8] << 8) | (byte[9] << 16)`, with unsigned bytes. Decode a frame only after checking its length and transport context. Apply the game rules to its body only after checking the wire version, operation and configured match.
-
-A minimal receive loop works as follows:
-
-1. Filter on the channel and outer data type. Decode the frame and find the match by channel binding, Game ID and Match ID.
-2. For ACK, verify the game-defined responder and payload and compare the turn and attempt with the pending local action. Update delivery evidence only.
-3. For TURN, check the actor and next turn number. A duplicate must have the accepted bytes and ACK policy. A conflict does not overwrite the original action. Invalid or future turns do not advance state.
-4. For the next expected TURN, run game validation, commit the new state and store the accepted action. Only after that commit may the designated player send an ACK. A newly committed move may also implicitly confirm the prior action if the game defines that rule.
-
-For a local action, validate and persist it before sending attempt 0. If requesting an ACK, retain the action for retries and keep a separate delivery status. Handle late valid confirmations and cap retries with conservative jittered backoff. For multiple ACK participants, define an ACK body or verified game context that tells the sender which participant has accepted. Anonymous repeat packets alone cannot establish quorum. Passively observing a match must never cause an ACK. [Reliability details](reliability.md)
-
-Persist binding, roles, accepted records, next expected turn and any pending evidence. Allow a client that returns after being offline to process a contiguous prefix again or use the game's recovery procedure. Decide whether to discard or bound future-turn buffering. If necessary, define game-specific resumption or arrange a trusted out-of-band history transfer. Show where a spectator missed part of the history.
-
-## Connect a MeshCore companion
-
-Use stock firmware supporting channel data commands. On transmit, give the radio the configured channel index, outer data type and exactly the MCGP bytes. For example, send the Tic-tac-toe centre move on test channel slot 1:
+For example, X plays Tic-tac-toe cell 4 on turn 1 and requests confirmation. Here are the complete bytes before any MeshCore framing.
 
 ```text
-3e 01 ff ff ff 04 10 00 78 56 34 12 01 00 00 04
-|  |  |  |     |
-|  |  |  |     MCGP frame
-|  |  |  0xffff little-endian outer data type
-|  |  Flood marker
-|  Channel index
-Send Channel Data Datagram command
+04 | 10 00 | 78 56 34 12 | 01 00 00 | 04
+ A   game       match         turn     cell
 ```
 
-On receive, poll the companion's inbox with `0x0A`. For response `0x1B`, the channel index is byte 4, path metadata is byte 5, outer type is bytes 6–7, data length is byte 8 and the body starts at byte 9. Ignore reserved bytes 2–3. Byte 1 is signed SNR in quarter-decibels. Validate the size and accept only configured channel/type pairs. No path bytes or sender identity follow the path metadata. `PACKET_OK` means local submission. Application acceptance is determined by MCGP. [Verified companion API and USB example](meshcore-compatibility.md)
+**To sign any TURN or ACK**, set bit `0x20`, sign the header and body exactly as they will be sent, then append the 64-byte Ed25519 result. In this example that changes the first byte from `04` to `24`. The player's existing MeshCore private key can stay on the radio. For verification, use the public key from the expected player's advert or a shared contact. No handshake is needed.
+
+## Receive a reply
+
+- Check the frame length, flags, channel, game and match. Find the expected player using the game rules. With the signing bit set, verify the last 64 bytes against the preceding bytes. Reject a missing required signature, an invalid signature or an unknown signer. A UI can show **verified signature** or **unsigned** on accepted replies.
+- For a TURN, check the sequence and validate the action against the current state. Commit it once. The immediately following legal opponent move can confirm your pending move when the game specifies that rule.
+- If the move asks for confirmation and you can play promptly, send your next move. If you need time, send a separate ACK with the same game, match, turn and attempt. Its request bit is clear. A spectator always stays silent.
+- For an ACK, check its responder, body and reference to a pending local attempt. Update delivery status. The board and turn order stay the same. [Example of a five-packet exchange](reliability.md)
+
+## Recover after loss
+
+Persist accepted actions, the match context, pending attempts and which attempts you acknowledged. Replaying a duplicate must never apply a move twice. Discard an out-of-order move or buffer a bounded number until the gap is filled. Preserve the first valid action if a different action arrives for an occupied turn. A returning player or spectator needs the missing valid records before resuming.
+
+If a requested confirmation is missing, retry with increasing, randomised backoff. Preserve the action, increment the attempt field and sign the new header when signing. After three retries report delivery as unconfirmed and continue to accept late evidence. [Reliability](reliability.md)
+
+## Connect a companion
+
+Use stock group datagrams. A USB flood send on test channel slot 1 has command body `3e 01 ff ff ff` followed by the complete MCGP frame. To sign, give the header and body to the stock radio signing commands before submission. Poll the inbox and validate the channel slot, outer type and data length before passing an incoming frame to the game. The radio's queue response concerns local submission. Game acceptance comes from a valid reply. [Companion command details and runnable example](meshcore-compatibility.md)
 
 ## Test and register
 
-Run the [common JSON vectors](../tests/vectors.json) in your implementation and publish game-specific vectors modelled on the [Tic-tac-toe vectors](../games/tic-tac-toe/test-vectors.json). Verify both encode and decode, integer boundaries, invalid flags, initialisation, at least one complete match, and a spectator's observed state. Deliberately reorder, duplicate and drop both turns and ACKs. Restart a client between a commit and its retry. Test two clients that share only the written specification and compare their accepted records after each step. Record simulation and physical radio results separately.
+Check exact frame bytes, correct and incorrect signatures, both kinds of confirmation, full matches and spectator silence. Simulate dropped moves, lost ACKs, retries, duplicates, reordering and restarting halfway through play. Compare two independent clients' accepted histories. Document hardware results separately from simulations. [Common vectors](../tests/vectors.json) · [Tic-tac-toe vectors](../games/tic-tac-toe/test-vectors.json)
 
-Submit your changes through the [Game ID register](../GAME_REGISTER.md). The reference Python codec needs no game-specific changes. A new game uses a separate handler and registers its Game ID with the application's dispatcher.
+Request a permanent ID with your game specification, implementation, test vectors and compatibility statement. A new game only needs a game handler and dispatcher entry. The common codec stays the same. [Registration process](../GAME_REGISTER.md#request-a-permanent-game-id)

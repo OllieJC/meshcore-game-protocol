@@ -1,3 +1,4 @@
+from dataclasses import replace
 import json
 from pathlib import Path
 from random import Random
@@ -10,6 +11,8 @@ from mcgp.protocol import Frame, Operation, ProtocolError
 from mcgp.simulation import Network
 from mcgp.tic_tac_toe import Client, GAME_ID, MAX_MATCHES, Match, Pending, TurnConflict, actor
 from mcgp.transport import Datagram, TransportError
+
+from wire_fixtures import PRIVATE_KEYS, PUBLIC_KEYS, make_match, seal, turn as signed_turn
 
 MID = 0x12345678
 GAME_VECTORS = json.loads(
@@ -27,7 +30,7 @@ class Capture:
 
 class MatchTests(unittest.TestCase):
     def setUp(self):
-        self.x, self.o, self.s = (Match(MID, role, rng=Random(0)) for role in ("X", "O", "S"))
+        self.x, self.o, self.s = (make_match(MID, role, rng=Random(0)) for role in ("X", "O", "S"))
         initial = self.x.play(now=0)
         ack = self.o.receive(initial, sender="X")
         self.s.receive(initial, sender="X")
@@ -41,6 +44,7 @@ class MatchTests(unittest.TestCase):
         retry = self.x.retry_due(60)
         self.assertEqual(self.o.receive(retry, sender="X").attempt, 1)
         self.assertIsNone(self.o.receive(retry, sender="X"))
+        self.assertNotEqual(turn.signature, retry.signature)
         self.assertIsNone(self.o.receive(turn, sender="X"))
         self.assertEqual(self.o.history[-1], turn)
         self.assertEqual(self.o.board.count("X"), 1)
@@ -52,9 +56,9 @@ class MatchTests(unittest.TestCase):
     def test_invalid_next_move_cannot_implicitly_confirm(self):
         self.o.receive(self.x.play(4, now=0), sender="X")
         with self.assertRaises(ProtocolError):
-            self.x.receive(Frame(GAME_ID, MID, 2, b"\x04"), sender="O")
+            self.x.receive(signed_turn(GAME_ID, MID, 2, b"\x04"), sender="O")
         with self.assertRaises(ProtocolError):
-            self.x.receive(Frame(GAME_ID, MID, 2, b"\x00"), sender="S")
+            self.x.receive(signed_turn(GAME_ID, MID, 2, b"\x00"), sender="S")
         self.assertEqual(self.x.pending, Pending(1))
         self.x.receive(self.o.play(0, now=1), sender="O")
         self.assertIsNone(self.x.pending)
@@ -68,8 +72,8 @@ class MatchTests(unittest.TestCase):
                 self.x.play(cell, now=0)
         turn = self.x.play(4, now=0)
         self.o.receive(turn)
-        for alternate in (Frame(GAME_ID, MID, 1, b"\x03", ack_requested=True),
-                          Frame(GAME_ID, MID, 1, b"\x04")):
+        for alternate in (signed_turn(GAME_ID, MID, 1, b"\x03", ack_requested=True),
+                          signed_turn(GAME_ID, MID, 1, b"\x04")):
             with self.assertRaises(TurnConflict):
                 self.o.receive(alternate)
         with self.assertRaises(ProtocolError):
@@ -92,8 +96,89 @@ class MatchTests(unittest.TestCase):
         self.x.receive(ack, sender="O")
         self.assertIsNone(self.x.pending)
 
+    def test_forged_turn_cannot_change_state_or_trigger_ack(self):
+        move = self.x.play(4, now=0)
+        wrong_signer = seal(move, "O")
+        for invalid in (wrong_signer, replace(move, attempt=1), replace(move, body=b"\x03"),
+                        replace(move, ack_requested=False)):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ProtocolError, "signature"):
+                self.o.receive(invalid)
+        self.assertEqual(self.o.next_turn, 1)
+        self.assertIsNotNone(self.o.receive(move))
+
+    def test_ack_signature_authenticates_its_own_header_and_expected_role(self):
+        action = self.x.play(4, now=0)
+        ack = self.o.receive(action)
+        self.x.retry_due(60)
+        for invalid in (replace(ack, attempt=1), seal(ack, "X")):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ProtocolError, "signature"):
+                self.x.receive(invalid)
+        self.assertEqual(self.x.pending, Pending(1, 1))
+        self.x.receive(ack)
+        self.assertIsNone(self.x.pending)
+
+    def test_reordered_attempts_each_get_one_ack(self):
+        action = self.x.play(4, now=0)
+        retry = action.retry(3, PRIVATE_KEYS["X"].sign)
+        self.assertEqual(self.o.receive(retry).attempt, 3)
+        self.assertEqual(self.o.receive(action).attempt, 0)
+        self.assertIsNone(self.o.receive(action))
+        self.assertEqual(self.o.history[-1], retry)
+
+    def test_lost_deferred_reply_retry_answers_without_reapplying(self):
+        action = self.x.play(4, now=0)
+        self.assertIsNone(self.o.receive(action, defer_ack=True))
+        self.o.play(0, now=0)  # The reply TURN is lost.
+        retry = self.x.retry_due(60)
+        ack = self.o.receive(retry, defer_ack=True)
+        self.x.receive(ack)
+        self.assertIsNone(self.x.pending)
+        self.assertIsNone(self.o.receive(retry, defer_ack=True))
+        self.assertEqual(self.o.next_turn, 3)
+        self.x.receive(self.o.retry_due(60))
+        self.assertEqual(self.x.board, self.o.board)
+
+    def test_required_and_unknown_signatures(self):
+        strict_x = make_match(MID, "X", require_signatures=True)
+        strict_o = make_match(MID, "O", require_signatures=True)
+        init = strict_x.play(now=0)
+        with self.assertRaisesRegex(ProtocolError, "signature required"):
+            strict_o.receive(replace(init, signature=b""))
+        self.assertEqual(strict_o.next_turn, 0)
+        with self.assertRaisesRegex(ProtocolError, "missing public key"):
+            Match(MID, "O").receive(init)
+        ack = strict_o.receive(init, defer_ack=True)
+        with self.assertRaisesRegex(ProtocolError, "signature required"):
+            strict_x.receive(replace(ack, signature=b""))
+        strict_x.receive(ack)
+        move = strict_x.play(4, now=1)
+        self.assertIsNone(strict_o.receive(move, defer_ack=True))
+        reply = strict_o.play(0, now=2)
+        with self.assertRaisesRegex(ProtocolError, "signature required"):
+            strict_x.receive(replace(reply, signature=b""))
+        self.assertEqual(strict_x.pending, Pending(1))
+        strict_x.receive(reply)
+        self.assertIsNone(strict_x.pending)
+        for role in ("X", "O", "S"):
+            with self.assertRaises(ProtocolError):
+                Match(MID, role, require_signatures=True)
+
+    def test_optional_signatures_keep_duplicate_trust_and_check_signer(self):
+        move = self.x.play(4, now=0)
+        self.o.receive(move, defer_ack=True)
+        with self.assertRaises(TurnConflict):
+            self.o.receive(replace(move, signature=b""))
+        self.assertEqual(self.o.history[-1], move)
+        for key in (b"", bytes(32), b"x" * 31):
+            with self.assertRaises(ProtocolError):
+                Match(MID, "S", x_key=key)
+        with self.assertRaises(ProtocolError):
+            Match(MID, "S", x_key=PUBLIC_KEYS["X"], o_key=PUBLIC_KEYS["X"])
+        with self.assertRaises(ProtocolError):
+            Match(MID, "S", signer=PRIVATE_KEYS["X"].sign)
+
     def test_unrequested_ack_is_never_sent_or_tracked(self):
-        x, o = Match(MID, "X"), Match(MID, "O")
+        x, o = make_match(MID, "X"), make_match(MID, "O")
         self.assertIsNone(o.receive(x.play(now=0, ack_requested=False)))
         self.assertTrue(x.can_play)
         self.assertIsNone(o.receive(x.play(4, now=0, ack_requested=False)))
@@ -102,18 +187,18 @@ class MatchTests(unittest.TestCase):
         self.assertIsNone(x.retry_due(1000))
 
     def test_turn_zero_gate_and_local_actor(self):
-        x, o = Match(MID, "X"), Match(MID, "O")
+        x, o = make_match(MID, "X"), make_match(MID, "O")
         init = x.play(now=0)
         with self.assertRaises(ProtocolError):
             x.play(0, now=1)
         with self.assertRaises(ProtocolError):
-            o.receive(Frame(GAME_ID, MID, 0, b"x"))
+            o.receive(signed_turn(GAME_ID, MID, 0, b"x"))
         with self.assertRaises(ProtocolError):
-            o.receive(Frame(GAME_ID, MID, 1, b"\x01"), sender="X")
+            o.receive(signed_turn(GAME_ID, MID, 1, b"\x01"), sender="X")
         x.receive(o.receive(init))
         o.receive(x.play(0, now=1))
         with self.assertRaises(ProtocolError):
-            o.receive(Frame(GAME_ID, MID, 2, b"\x01"))
+            o.receive(signed_turn(GAME_ID, MID, 2, b"\x01"))
         self.assertEqual(o.next_turn, 2)
 
     def test_retry_exhaustion_can_be_resolved_after_acceptance(self):
@@ -152,7 +237,7 @@ class MatchTests(unittest.TestCase):
 
     def test_spectator_interoperability_trace(self):
         transport = Capture()
-        client, match = Client(transport), Match(MID, "S")
+        client, match = Client(transport), make_match(MID, "S")
         client.add(match)
         for vector in GAME_VECTORS["spectator_trace"]:
             self.assertEqual(client.receive(Datagram("local", bytes.fromhex(vector["frame_hex"]))),
@@ -164,6 +249,44 @@ class MatchTests(unittest.TestCase):
 
 
 class NetworkTests(unittest.TestCase):
+    def test_five_packet_reply_sequence_matches_interoperability_vectors(self):
+        # X plays without signing. O signs using the key already known to X and S.
+        peers = {}
+        for role in ("X", "O", "S"):
+            match = Match(MID, role, o_key=PUBLIC_KEYS["O"],
+                          signer=PRIVATE_KEYS["O"].sign if role == "O" else None)
+            client = Client(Capture())
+            client.add(match)
+            peers[role] = client, match
+        x, xm = peers["X"]
+        o, om = peers["O"]
+        spectator, sm = peers["S"]
+        x.play(xm, now=0)
+        channel, data = x.transport.sent.pop()
+        o.receive(Datagram(channel, data))
+        spectator.receive(Datagram(channel, data))
+        x.receive(Datagram(*o.transport.sent.pop()))
+
+        for row in GAME_VECTORS["reply_sequence"]:
+            source, match = peers[row["sender"]]
+            receiver, remote = peers["O" if row["sender"] == "X" else "X"]
+            packet = bytes.fromhex(row["frame_hex"])
+            frame = Frame.decode(packet)
+            if frame.operation == Operation.TURN:
+                source.play(match, frame.body[0], now=frame.turn, ack_requested=frame.ack_requested)
+            self.assertEqual(source.transport.sent, [("local", packet)])
+            datagram = Datagram(*source.transport.sent.pop())  # No simulated sender metadata.
+            pending = remote.pending
+            self.assertEqual(receiver.receive(datagram, defer_ack=frame.turn in (1, 2)), "processed")
+            spectator.receive(datagram)
+            if row["effect"] in ("TURN+ACK", "ACK"):
+                self.assertEqual(pending.turn, frame.turn - (frame.operation == Operation.TURN))
+                self.assertIsNone(remote.pending)
+            else:
+                self.assertIsNone(pending)
+        self.assertTrue(all(not c.transport.sent for c, _ in peers.values()))
+        self.assertEqual((xm.board, om.board, sm.board), ("OO.XX....",) * 3)
+
     def test_loss_duplication_and_reordering_with_actual_datagrams(self):
         emitted = []
 
@@ -209,63 +332,63 @@ class NetworkTests(unittest.TestCase):
 
     def test_concurrent_matches_channel_and_game_isolation(self):
         client = Client(Capture())
-        a, b, c = Match(1, "S", channel="a"), Match(2, "S", channel="a"), Match(1, "S", channel="b")
+        a, b, c = make_match(1, "S", channel="a"), make_match(2, "S", channel="a"), make_match(1, "S", channel="b")
         for match in (a, b, c):
             client.add(match)
         for channel, game_id, match_id in (("c", GAME_ID, 1), ("a", GAME_ID, 3),
                                            ("a", 0x0011, 1), ("a", 0x001A, 1),
                                            ("a", 0xFF00, 1)):
-            self.assertEqual(client.receive(Datagram(channel, Frame(game_id, match_id, 0).encode())),
+            self.assertEqual(client.receive(Datagram(channel, signed_turn(game_id, match_id, 0).encode())),
                              "ignored")
         self.assertEqual(client.receive(Datagram("a", b"truncated")), "ignored")
         for channel, match_id, expected in (("a", 1, (1, 0, 0)), ("b", 1, (1, 0, 1)),
                                             ("a", 2, (1, 1, 1))):
-            client.receive(Datagram(channel, Frame(GAME_ID, match_id, 0).encode()))
+            client.receive(Datagram(channel, signed_turn(GAME_ID, match_id, 0).encode()))
             self.assertEqual(tuple(match.next_turn for match in (a, b, c)), expected)
         with self.assertRaises(ProtocolError):
-            client.add(Match(1, "X", channel="a"))
+            client.add(make_match(1, "X", channel="a"))
         for match_id in range(3, MAX_MATCHES):
-            client.add(Match(match_id, "S", channel="a"))
+            client.add(make_match(match_id, "S", channel="a"))
         with self.assertRaises(ProtocolError):
-            client.add(Match(MAX_MATCHES, "S", channel="a"))
+            client.add(make_match(MAX_MATCHES, "S", channel="a"))
 
 
 class PersistenceTests(unittest.TestCase):
     def test_recovery_preserves_pending_attempts_duplicate_acks_and_terminal_board(self):
         with TemporaryDirectory() as directory:
             paths = {role: Path(directory) / role for role in ("X", "O")}
-            x, o = (Match(MID, role, path=paths[role], rng=Random(0)) for role in paths)
+            x, o = (make_match(MID, role, path=paths[role], rng=Random(0)) for role in paths)
             x.receive(o.receive(x.play(now=0)))
             turn = x.play(4, now=0)
             o.receive(turn)  # ACK is lost.
-            o = Match(MID, "O", path=paths["O"])
+            o = make_match(MID, "O", path=paths["O"])
             self.assertIsNone(o.receive(turn))
             retry = x.retry_due(60)
             late_ack = o.receive(retry)
-            x = Match(MID, "X", path=paths["X"], rng=Random(0))
+            x = make_match(MID, "X", path=paths["X"], rng=Random(0))
             self.assertEqual(x.pending, Pending(1, 1))
             self.assertIsNone(x.retry_due(100))
             self.assertIsNone(x.retry_due(159))
             self.assertEqual(x.retry_due(220).attempt, 2)
             self.assertEqual(x.retry_due(460).attempt, 3)
             x.retry_due(940)
-            x = Match(MID, "X", path=paths["X"])
+            x = make_match(MID, "X", path=paths["X"])
             self.assertEqual(x.pending, Pending(1, 3, True))
             x.receive(late_ack)
-            self.assertIsNone(Match(MID, "X", path=paths["X"]).pending)
+            self.assertIsNone(make_match(MID, "X", path=paths["X"]).pending)
             for player, peer, cell in ((o, x, 0), (x, o, 3), (o, x, 1), (x, o, 5)):
                 player.receive(peer.receive(player.play(cell, now=1000)))
-            self.assertEqual(Match(MID, "X", path=paths["X"]).result, "X")
-            self.assertEqual(Match(MID, "O", path=paths["O"]).board, x.board)
+            self.assertEqual(make_match(MID, "X", path=paths["X"]).result, "X")
+            self.assertEqual(make_match(MID, "O", path=paths["O"]).board, x.board)
 
     def test_state_write_failure_keeps_previous_state_and_sends_no_ack(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "state"
-            match = Match(MID, "O", path=path)
+            match = make_match(MID, "O", path=path)
             transport = Capture()
             client = Client(transport)
             client.add(match)
-            init = Datagram("local", Frame(GAME_ID, MID, 0, ack_requested=True).encode())
+            init = Datagram("local", signed_turn(GAME_ID, MID, 0, ack_requested=True).encode())
             with patch("mcgp.tic_tac_toe.os.replace", side_effect=OSError("disk issue")):
                 with self.assertRaises(OSError):
                     client.receive(init)
@@ -278,7 +401,7 @@ class PersistenceTests(unittest.TestCase):
     def test_send_failure_does_not_lose_a_reserved_attempt(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "state"
-            match = Match(MID, "X", path=path)
+            match = make_match(MID, "X", path=path)
             transport = Capture()
             client = Client(transport)
             client.add(match)
@@ -287,19 +410,27 @@ class PersistenceTests(unittest.TestCase):
                     client.play(match, now=0)
                 with self.assertRaises(TransportError):
                     client.poll(60)
-            recovered = Match(MID, "X", path=path)
+            recovered = make_match(MID, "X", path=path)
             self.assertEqual(recovered.pending, Pending(0, 1))
             self.assertEqual(recovered.next_turn, 1)
 
     def test_corrupted_or_wrong_context_state_rejected(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "state"
-            match = Match(MID, "X", channel="a", path=path)
+            match = make_match(MID, "X", channel="a", path=path)
             match.play(now=0)
             for match_id, role, channel in ((MID + 1, "X", "a"), (MID, "O", "a"), (MID, "X", "b")):
                 with self.assertRaises(ProtocolError):
-                    Match(match_id, role, channel=channel, path=path)
+                    make_match(match_id, role, channel=channel, path=path)
+            with self.assertRaises(ProtocolError):
+                make_match(MID, "X", channel="a", path=path, require_signatures=True)
+            state = json.loads(path.read_text())
+            frame = state["history"][0]
+            state["history"][0] = frame[:-2] + ("00" if frame[-2:] != "00" else "01")
+            path.write_text(json.dumps(state))
+            with self.assertRaisesRegex(ProtocolError, "signature"):
+                make_match(MID, "X", channel="a", path=path)
             for raw in ("x" * 4097, "{broken", "[]", "null", "[" * 4000):
                 path.write_text(raw)
                 with self.assertRaises(ProtocolError):
-                    Match(MID, "X", channel="a", path=path)
+                    make_match(MID, "X", channel="a", path=path)

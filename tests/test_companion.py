@@ -1,11 +1,18 @@
+import json
+from pathlib import Path
 import unittest
 
 from mcgp.companion import LinkError, UsbCompanion, flood_command
-from mcgp.protocol import Frame, ProtocolError
+from mcgp.protocol import MAX_SIGNED_BODY, Frame, ProtocolError
 from mcgp.tic_tac_toe import GAME_ID
 from mcgp.transport import Datagram, TransportError
 
-PAYLOAD = bytes.fromhex("0410007856341201000004")
+from wire_fixtures import PRIVATE_KEYS, PUBLIC_KEYS
+
+GAME_VECTORS = Path(__file__).resolve().parents[1] / "games/tic-tac-toe/test-vectors.json"
+MOVE = json.loads(GAME_VECTORS.read_text(encoding="utf-8"))["valid"][2]
+PAYLOAD = bytes.fromhex(MOVE["frame_hex"])
+SELF_INFO = b"\x05" + bytes(3) + PUBLIC_KEYS["X"]
 TEST_KEY = b"test key fixture"
 
 
@@ -35,9 +42,9 @@ class Stream:
 
 class CompanionTests(unittest.TestCase):
     def test_verified_flood_bytes_and_host_framing(self):
-        expected = bytes.fromhex("3e01ffffff0410007856341201000004")
+        expected = bytes.fromhex("3e01ffffff") + PAYLOAD
         self.assertEqual(flood_command(1, PAYLOAD), expected)
-        stream = Stream(b"\x05", channel_info(1), b"\x83", b"\x00")
+        stream = Stream(SELF_INFO, channel_info(1), b"\x83", b"\x00")
         radio = UsbCompanion(stream, 1)
         radio.start()
         radio.send(radio.channel, PAYLOAD)
@@ -47,25 +54,64 @@ class CompanionTests(unittest.TestCase):
         with self.assertRaises(TransportError):
             radio.send("other-channel", PAYLOAD)
 
+    def test_stock_signing_preserves_the_radio_identity_and_input(self):
+        message = bytes.fromhex(MOVE["signing_bytes_hex"])
+        signature = bytes.fromhex(MOVE["signature_hex"])
+        start = b"\x13\x00\x00\x20\x00\x00"
+        stream = Stream(SELF_INFO, channel_info(1), start, b"\x00", b"\x14" + signature)
+        radio = UsbCompanion(stream, 1)
+        radio.start()
+        self.assertEqual(radio.public_key, PUBLIC_KEYS["X"])
+        self.assertEqual(radio.sign(message), signature)
+        self.assertEqual(stream.outgoing[2:], [
+            host_frame(b"<", b"\x21"), host_frame(b"<", b"\x22" + message),
+            host_frame(b"<", b"\x23"),
+        ])
+        PRIVATE_KEYS["X"].public_key().verify(signature, message)
+
+    def test_companion_signing_limits_and_response_sizes(self):
+        message = bytes(101)  # 165-byte frame with a 64-byte trailer
+        start = b"\x13\x00\x00\x20\x00\x00"
+        stream = Stream(SELF_INFO, channel_info(1), start, b"\x00", b"\x14bad")
+        radio = UsbCompanion(stream, 1)
+        radio.start()
+        for length in (9, 102):
+            with self.assertRaises(ProtocolError):
+                radio.sign(bytes(length))
+        with self.assertRaisesRegex(LinkError, "signature length"):
+            radio.sign(message)
+        self.assertEqual(stream.outgoing[-2], host_frame(b"<", b"\x22" + message))
+        with self.assertRaisesRegex(LinkError, "public key"):
+            UsbCompanion(Stream(b"\x05"), 1).start()
+
     def test_inbound_queue_path_metadata_and_datagram_filter(self):
-        direct = bytes.fromhex("1bf0112201ffffff0b") + PAYLOAD
-        flooded = bytes.fromhex("1bf000000143ffff0b") + PAYLOAD
-        wrong_slot = bytes.fromhex("1b0000000243ffff0b") + PAYLOAD
-        wrong_type = bytes.fromhex("1b000000014301ff0b") + PAYLOAD
-        wrong_size = bytes.fromhex("1b0000000143ffff0a") + PAYLOAD
+        direct = bytes.fromhex("1bf0112201ffffff4b") + PAYLOAD
+        flooded = bytes.fromhex("1bf000000143ffff4b") + PAYLOAD
+        wrong_slot = bytes.fromhex("1b0000000243ffff4b") + PAYLOAD
+        wrong_type = bytes.fromhex("1b000000014301ff4b") + PAYLOAD
+        wrong_size = bytes.fromhex("1b0000000143ffff4a") + PAYLOAD
         overlong = bytes.fromhex("1b0000000143ffffa6") + b"x" * 166
-        stream = Stream(b"\x05", channel_info(1), b"\x08existing chat", b"\x1b", wrong_slot,
+        stream = Stream(SELF_INFO, channel_info(1), b"\x08existing chat", b"\x1b", wrong_slot,
                         wrong_type, wrong_size, overlong, flooded, direct, b"\x0a")
         radio = UsbCompanion(stream, 1)
         radio.start()
         self.assertEqual(radio.poll(), [Datagram(radio.channel, PAYLOAD)] * 2)
         self.assertEqual(stream.outgoing[2:], [b"<\x01\x00\x0a"] * 9)
 
+    def test_short_game_datagram_traverses_usb_without_a_signature(self):
+        payload = Frame(GAME_ID, 1, 1, b"\x04").encode()
+        inbound = bytes.fromhex("1b0000000143ffff0b") + payload
+        stream = Stream(SELF_INFO, channel_info(1), inbound, b"\x0a")
+        radio = UsbCompanion(stream, 1)
+        radio.start()
+        self.assertEqual(radio.poll(), [Datagram(radio.channel, payload)])
+        self.assertEqual(flood_command(1, payload)[5:], payload)
+
     def test_binding_survives_slot_moves_and_separates_keys_and_types(self):
         bindings = []
         for slot, key, outer in ((1, TEST_KEY, 0xFFFF), (2, TEST_KEY, 0xFFFF),
                                  (1, b"another test key", 0xFFFF), (1, TEST_KEY, 0xFF01)):
-            radio = UsbCompanion(Stream(b"\x05", channel_info(slot, key)), slot, data_type=outer)
+            radio = UsbCompanion(Stream(SELF_INFO, channel_info(slot, key)), slot, data_type=outer)
             with self.assertRaises(LinkError):
                 radio.poll()
             radio.start()
@@ -73,7 +119,7 @@ class CompanionTests(unittest.TestCase):
         self.assertEqual(bindings[0], bindings[1])
         self.assertEqual(len(set(bindings)), 3)
         with self.assertRaisesRegex(LinkError, "unconfigured"):
-            UsbCompanion(Stream(b"\x05", channel_info(1, bytes(16))), 1).start()
+            UsbCompanion(Stream(SELF_INFO, channel_info(1, bytes(16))), 1).start()
 
     def test_command_errors_and_boundaries(self):
         for slot, data_type in ((-1, 0xFFFF), (255, 0xFFFF), (0, 0), (0, 0xFF), (0, 0x01A0), (0, 65536)):
@@ -81,8 +127,8 @@ class CompanionTests(unittest.TestCase):
                 flood_command(slot, PAYLOAD, data_type)
         with self.assertRaises(ProtocolError):
             flood_command(1, b"x" * 166)
-        self.assertEqual(len(flood_command(1, Frame(GAME_ID, 1, 0, b"x" * 155).encode())), 170)
-        radio = UsbCompanion(Stream(b"\x05", channel_info(1), b"\x01\x03", b"\x01\x06"), 1)
+        self.assertEqual(len(flood_command(1, Frame(GAME_ID, 1, 0, b"x" * MAX_SIGNED_BODY, signature=bytes(64)).encode())), 170)
+        radio = UsbCompanion(Stream(SELF_INFO, channel_info(1), b"\x01\x03", b"\x01\x06"), 1)
         radio.start()
         with self.assertRaisesRegex(TransportError, "queue full"):
             radio.send(radio.channel, PAYLOAD)

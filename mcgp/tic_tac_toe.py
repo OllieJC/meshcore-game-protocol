@@ -1,5 +1,6 @@
 """Cooperative Tic-tac-toe game, delivery tracking and local recovery."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 import json
 import os
@@ -73,13 +74,37 @@ class _State:
 class Match:
     """One prearranged match. Serialise calls and use one writer per state file."""
 
-    def __init__(self, match_id: int, role: str, *, channel: str = "local",
+    def __init__(self, match_id: int, role: str, *, x_key: bytes | None = None,
+                 o_key: bytes | None = None, require_signatures: bool = False,
+                 signer: Callable[[bytes], bytes] | None = None, channel: str = "local",
                  path: Path | None = None, rng: Random | None = None) -> None:
         Frame(GAME_ID, match_id, 0)
         if role not in ("X", "O", "S"):
             raise ProtocolError("invalid match role")
         if not isinstance(channel, str) or not 1 <= len(channel) <= 128:
             raise ProtocolError("invalid channel binding")
+        keys = {"X": x_key, "O": o_key}
+        for key in keys.values():
+            if key is not None and (not isinstance(key, bytes) or len(key) != 32 or not any(key)):
+                raise ProtocolError("invalid MeshCore public key")
+        if x_key is not None and x_key == o_key:
+            raise ProtocolError("players must have distinct MeshCore public keys")
+        if type(require_signatures) is not bool:
+            raise ProtocolError("invalid signature policy")
+        if require_signatures and (x_key is None or o_key is None or (role != "S" and signer is None)):
+            raise ProtocolError("signed play requires both contact keys and a signer for each player")
+        if signer is not None and (not callable(signer) or keys.get(role) is None):
+            raise ProtocolError("signing requires a local player role and its public key")
+        self._keys = {}
+        if any(keys.values()):
+            try:
+                from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+            except ImportError as exc:
+                raise ProtocolError("install the signing extra to use MeshCore public keys") from exc
+            self._keys = {role: Ed25519PublicKey.from_public_bytes(key)
+                          for role, key in keys.items() if key is not None}
+        self._require_signatures = require_signatures
+        self._signer = signer
         self.match_id = match_id
         self.role = role
         self.channel = channel
@@ -128,8 +153,10 @@ class Match:
                 raise ProtocolError("invalid cell")
             body = bytes([cell])
         frame = Frame(GAME_ID, self.match_id, self.next_turn, body, ack_requested=ack_requested)
-        state = _State(self.history + (frame,), _apply(self.board, frame),
-                       self._state.replies + (-1,), Pending(frame.turn) if ack_requested else None)
+        board = _apply(self.board, frame)
+        frame = self._sign(frame)
+        state = _State(self.history + (frame,), board,
+                       self._state.replies + (0,), Pending(frame.turn) if ack_requested else None)
         self._commit(state)
         if self.pending is not None:
             self._arm(now, 0)
@@ -152,12 +179,15 @@ class Match:
             self._commit(replace(self._state, pending=replace(pending, exhausted=True)))
             return None
         pending = replace(pending, attempt=pending.attempt + 1)
+        retry = self.history[pending.turn].retry(pending.attempt, self._signer)
+        self._verify(retry, self.role)
         self._commit(replace(self._state, pending=pending))
         self._arm(now, pending.attempt)
-        return replace(self.history[pending.turn], attempt=pending.attempt)
+        return retry
 
-    def receive(self, frame: Frame, *, sender: str | None = None) -> Frame | None:
-        """Validate a received frame and return any game-level ACK to submit."""
+    def receive(self, frame: Frame, *, sender: str | None = None,
+                defer_ack: bool = False) -> Frame | None:
+        """Accept a frame. Set defer_ack when the next move will acknowledge it."""
         if (frame.game_id, frame.match_id) != (GAME_ID, self.match_id):
             return None
         expected = actor(frame.turn)
@@ -167,6 +197,7 @@ class Match:
             pending = self.pending
             if (pending is not None and frame.turn == pending.turn and frame.attempt <= pending.attempt
                     and sender in (None, other(expected))):
+                self._verify(frame, other(expected))
                 self._commit(replace(self._state, pending=None))
             return None
 
@@ -175,9 +206,11 @@ class Match:
         state = self._state
         if frame.turn > self.next_turn:
             raise ProtocolError("missing prior turn")
+        self._verify(frame, expected)
         if frame.turn < self.next_turn:
             accepted = self.history[frame.turn]
-            if (accepted.body, accepted.ack_requested) != (frame.body, frame.ack_requested):
+            if (accepted.body, accepted.ack_requested, bool(accepted.signature)) != (
+                    frame.body, frame.ack_requested, bool(frame.signature)):
                 raise TurnConflict("conflicting committed action")
         else:
             if self.role == expected:
@@ -187,18 +220,49 @@ class Match:
                     and expected != actor(pending.turn)):
                 pending = None
             state = _State(self.history + (frame,), _apply(self.board, frame),
-                           state.replies + (-1,), pending)
+                           state.replies + (0,), pending)
 
         reply = None
-        if (frame.ack_requested and self.role == other(expected)
-                and frame.attempt > state.replies[frame.turn]):
+        bit = 1 << frame.attempt
+        reply_with_move = (defer_ack and frame.attempt == 0 and frame.turn > 0
+                           and frame.turn == len(state.history) - 1 and outcome(state.board) is None)
+        if (frame.ack_requested and not reply_with_move and self.role == other(expected)
+                and (state.replies[frame.turn] & bit) == 0):
             replies = list(state.replies)
-            replies[frame.turn] = frame.attempt
+            replies[frame.turn] |= bit
             state = replace(state, replies=tuple(replies))
-            reply = frame.ack()
+            reply = self._sign(frame.ack())
         if state is not self._state:
             self._commit(state)
         return reply
+
+    def _sign(self, frame: Frame) -> Frame:
+        if self._signer is None:
+            return frame
+        signed = frame.sign(self._signer)
+        self._verify(signed, self.role)
+        return signed
+
+    def _verify(self, frame: Frame, role: str) -> None:
+        if not frame.signature:
+            if self._require_signatures:
+                raise ProtocolError("signature required")
+            return
+        key = self._keys.get(role)
+        if key is None:
+            raise ProtocolError("missing public key for signature verification")
+        from cryptography.exceptions import InvalidSignature
+
+        try:
+            key.verify(frame.signature, frame.signing_bytes())
+        except InvalidSignature as exc:
+            raise ProtocolError("signature verification failed") from exc
+
+    def _identity(self) -> dict:
+        return {
+            "keys": {role: key.public_bytes_raw().hex() for role, key in self._keys.items()},
+            "require_signatures": self._require_signatures,
+        }
 
     def _load(self) -> _State:
         assert self._path is not None
@@ -213,7 +277,8 @@ class Match:
             obj = json.loads(raw)
             context = (obj["schema"], obj["channel"], obj["match_id"], obj["role"])
             if (type(obj["schema"]) is not int or type(obj["match_id"]) is not int
-                    or context != (1, self.channel, self.match_id, self.role)):
+                    or context != (3, self.channel, self.match_id, self.role)
+                    or obj["identity"] != self._identity()):
                 raise ProtocolError("match state belongs to a different context or schema")
             history = obj["history"]
             replies = obj["replies"]
@@ -230,10 +295,10 @@ class Match:
                     raise ProtocolError("invalid stored turn")
                 if actor(turn) == self.role and frame.attempt != 0:
                     raise ProtocolError("invalid stored local attempt")
-                if type(reply) is not int or (reply != -1 and not (
-                        frame.ack_requested and self.role == other(actor(turn))
-                        and frame.attempt <= reply <= 3)):
+                if (type(reply) is not int or not 0 <= reply <= 0xF
+                        or (reply and not (frame.ack_requested and self.role == other(actor(turn))))):
                     raise ProtocolError("invalid stored ACK")
+                self._verify(frame, actor(turn))
                 board = _apply(board, frame)
                 frames.append(frame)
             pending = None
@@ -244,6 +309,8 @@ class Match:
                         or type(attempt) is not int or not 0 <= attempt <= 3
                         or type(exhausted) is not bool or (exhausted and attempt != 3)):
                     raise ProtocolError("invalid stored pending turn")
+                if frames[-1].signature and self._signer is None and not exhausted:
+                    raise ProtocolError("resuming signed retries requires the local signer")
                 pending = Pending(turn, attempt, exhausted)
             return _State(tuple(frames), board, tuple(replies), pending)
         except ProtocolError:
@@ -255,7 +322,8 @@ class Match:
         if self._path is not None:
             pending = state.pending
             obj = {
-                "schema": 1, "channel": self.channel, "match_id": self.match_id, "role": self.role,
+                "schema": 3, "channel": self.channel, "match_id": self.match_id, "role": self.role,
+                "identity": self._identity(),
                 "history": [frame.encode().hex() for frame in state.history],
                 "replies": state.replies,
                 "pending": [pending.turn, pending.attempt, pending.exhausted] if pending else None,
@@ -291,14 +359,17 @@ class Client:
             raise ProtocolError("duplicate match or configured match limit reached")
         self._matches[key] = match
 
-    def receive(self, datagram: Datagram) -> str:
+    def receive(self, datagram: Datagram, *, defer_ack: bool = False) -> str:
         """Process a datagram and return 'processed', 'ignored' or 'conflict'."""
         try:
             frame = Frame.decode(datagram.payload)
             match = self._matches.get((datagram.channel, frame.match_id))
             if frame.game_id != GAME_ID or match is None:
                 return "ignored"
-            reply = match.receive(frame, sender=datagram.sender)
+            pending = match.pending
+            reply = match.receive(frame, sender=datagram.sender, defer_ack=defer_ack)
+            if frame.operation == Operation.ACK and (pending is None or match.pending is not None):
+                return "ignored"
         except TurnConflict:
             return "conflict"
         except ProtocolError:
