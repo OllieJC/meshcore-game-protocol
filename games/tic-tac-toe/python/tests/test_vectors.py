@@ -19,6 +19,7 @@ class GameVectorTests(unittest.TestCase):
                                   frame.ack_requested, frame.attempt, frame.body.hex(), frame.signature.hex()),
                                  (row["game_id"], row["match_id"], row["turn"], row["operation"],
                                   row["ack_requested"], row["attempt"], row["body_hex"], row["signature_hex"]))
+                self.assertEqual(frame.ack_digest, row.get("ack_digest"))
                 self.assertEqual(frame.encode(), raw)
                 if row["signer"]:
                     self.assertEqual(frame.signing_bytes().hex(), row["signing_bytes_hex"])
@@ -26,7 +27,7 @@ class GameVectorTests(unittest.TestCase):
 
     def test_markdown_game_hex_examples_match_json_vectors(self):
         folder = Path(__file__).resolve().parents[2]
-        documented = re.findall(r"\| `([0-9a-f]{20,22})` \|", (folder / "README.md").read_text())
+        documented = re.findall(r"\| `([0-9a-f]{20,24})` \|", (folder / "README.md").read_text())
         vectors = json.loads((folder / "test-vectors.json").read_text())
         self.assertEqual(documented, [row["frame_hex"] for row in vectors["valid"] if row["signer"] is None])
         signed = re.findall(r"^([0-9a-f]{150})$", (folder / "README.md").read_text(), re.M)

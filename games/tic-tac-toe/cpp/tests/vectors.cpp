@@ -20,7 +20,7 @@ mcgp::Signature sign_fixture(Role role, const mcgp::Bytes& data) {
 }
 
 int main(int argc, char** argv) try {
-    fixture::check(argc == 6, "expected role, match, signing mode and two public keys");
+    fixture::check(argc == 7, "expected role, match, signing mode, two keys and digest option");
     const std::string slot = argv[1], policy = argv[3];
     const Role role = slot == "X" ? Role::x : slot == "O" ? Role::o : Role::spectator;
     const auto x = fixture::fixed<32>(argv[4]), o = fixture::fixed<32>(argv[5]);
@@ -30,7 +30,7 @@ int main(int argc, char** argv) try {
     tic_tac_toe::Match match(static_cast<std::uint32_t>(std::stoul(argv[2])), role,
         [&](Role who, const auto& data, const auto& sig) {
             return mcgp::verify(who == Role::x ? x : o, data, sig);
-        }, signer, policy == "required");
+        }, signer, policy == "required", std::string(argv[6]) == "1");
 
     std::string command;
     while (std::cin >> command) {

@@ -11,7 +11,8 @@ from mcgp_tictactoe.match import Client, Match, actor
 from mcgp.transport import Datagram
 
 
-def setup(network: Network, match_id: int, *, sign: tuple[str, ...] = ()) -> dict[str, tuple[Client, Match]]:
+def setup(network: Network, match_id: int, *, sign: tuple[str, ...] = (),
+          ack_digest: bool = False) -> dict[str, tuple[Client, Match]]:
     """Each simulated radio owns its own key. Peers know the public contact keys."""
     keys = {}
     if sign:
@@ -24,20 +25,21 @@ def setup(network: Network, match_id: int, *, sign: tuple[str, ...] = ()) -> dic
         signer = keys[role].sign if role in keys else None
         client = Client(endpoint)
         match = Match(match_id, role, x_key=contacts.get("X"), o_key=contacts.get("O"),
-                      signer=signer, clock=lambda: network.now)
+                      signer=signer, send_ack_digest=ack_digest, clock=lambda: network.now)
         client.add(match)
         endpoint.receive = client.receive
         peers[role] = client, match
     return peers
 
 
-def scripted(sign: tuple[str, ...] = ()) -> None:
+def scripted(sign: tuple[str, ...] = (), ack_digest: bool = False) -> None:
     def impair(datagram: Datagram, receiver: str) -> tuple[float, ...]:
         frame = Frame.decode(datagram.payload)
         if receiver == "S":
             auth = "signed" if frame.signature else "unsigned"
+            digest = f", ACK digest {frame.ack_digest:02x}" if frame.ack_digest is not None else ""
             print(f"  {network.now / 60:4.0f} min  {datagram.sender} sends {frame.operation.name} "
-                  f"{frame.turn} (attempt {frame.attempt}, {auth}, {len(datagram.payload)} bytes)")
+                  f"{frame.turn} (attempt {frame.attempt}, {auth}{digest}, {len(datagram.payload)} bytes)")
         if frame.operation == Operation.TURN and frame.turn == 1 and receiver == "O":
             if frame.attempt == 0:
                 return ()  # The first move is lost on the way to O.
@@ -45,7 +47,7 @@ def scripted(sign: tuple[str, ...] = ()) -> None:
         return (0,)
 
     network = Network(impair)
-    peers = setup(network, 0x12345678, sign=sign)
+    peers = setup(network, 0x12345678, sign=sign, ack_digest=ack_digest)
     x, x_match = peers["X"]
     o, o_match = peers["O"]
 
@@ -77,9 +79,9 @@ def scripted(sign: tuple[str, ...] = ()) -> None:
     print("X wins. Both players and the passive spectator agree.")
 
 
-def interactive(sign: tuple[str, ...] = ()) -> None:
+def interactive(sign: tuple[str, ...] = (), ack_digest: bool = False) -> None:
     network = Network()
-    peers = setup(network, new_match_id(), sign=sign)
+    peers = setup(network, new_match_id(), sign=sign, ack_digest=ack_digest)
     x, match = peers["X"]
     x.play(match, now=network.now)
     network.advance()
@@ -126,9 +128,10 @@ def main() -> None:
     parser.add_argument("--interactive", action="store_true", help="play from a shared terminal")
     parser.add_argument("--sign", choices=("X", "O"), nargs="+", default=(),
                         help="simulate signatures for these players, e.g. --sign O or --sign X O")
+    parser.add_argument("--ack-digest", action="store_true", help="include a one-byte checksum in replies")
     args = parser.parse_args()
     try:
-        (interactive if args.interactive else scripted)(tuple(args.sign))
+        (interactive if args.interactive else scripted)(tuple(args.sign), args.ack_digest)
     except ModuleNotFoundError as exc:
         if exc.name != "cryptography":
             raise

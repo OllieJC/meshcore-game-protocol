@@ -26,7 +26,7 @@ For each state and turn, specify the expected actor, legal moves, validation ord
 
 ## Acknowledgements
 
-State when ACKs are permitted or required, the expected responders, when a normal reply TURN confirms the prior action and when a separate ACK is needed. Define quorum rules where applicable.
+State when ACKs are permitted or required, the expected responders, when a normal reply TURN confirms the prior action and when a separate ACK is needed. Identify which reply TURNs may carry the common ACK digest of the preceding TURN. Define quorum rules where applicable.
 
 ## Completion
 

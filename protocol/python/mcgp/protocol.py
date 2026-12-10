@@ -8,6 +8,7 @@ import struct
 
 WIRE_VERSION = 0
 SIGNED = 0x20
+ACK_DIGEST = 0x10
 HEADER_SIZE = 10
 SIGNATURE_SIZE = 64
 MIN_FRAME = HEADER_SIZE
@@ -35,9 +36,16 @@ def new_match_id(existing: Collection[int] = ()) -> int:
             return candidate
 
 
+def payload_digest(body: bytes) -> int:
+    """Sum the acknowledged TURN's game bytes modulo 256. The empty sum is zero."""
+    if not isinstance(body, bytes):
+        raise ProtocolError("expected game body bytes")
+    return sum(body) & 0xFF
+
+
 @dataclass(frozen=True)
 class Frame:
-    """A common header, opaque game body and optional Ed25519 signature."""
+    """A common header, opaque game body, optional ACK digest and optional Ed25519 signature."""
 
     game_id: int
     match_id: int
@@ -47,6 +55,7 @@ class Frame:
     ack_requested: bool = False
     attempt: int = 0
     signature: bytes = b""
+    ack_digest: int | None = None
 
     def __post_init__(self) -> None:
         if type(self.game_id) is not int or not 0x0010 <= self.game_id <= 0xFFFE:
@@ -65,8 +74,13 @@ class Frame:
             raise ProtocolError("invalid body")
         if not isinstance(self.signature, bytes) or len(self.signature) not in (0, SIGNATURE_SIZE):
             raise ProtocolError("invalid signature length")
-        if self.signature and len(self.body) > MAX_SIGNED_BODY:
-            raise ProtocolError("signed body too large")
+        if self.ack_digest is not None:
+            if type(self.ack_digest) is not int or not 0 <= self.ack_digest <= 255:
+                raise ProtocolError("invalid ACK digest")
+            if self.operation == Operation.TURN and self.turn == 0:
+                raise ProtocolError("initial TURN cannot acknowledge a previous TURN")
+        if len(self.body) + len(self.signature) + int(self.ack_digest is not None) > MAX_BODY:
+            raise ProtocolError("body and trailers too large")
         if self.operation == Operation.ACK and self.ack_requested:
             raise ProtocolError("ACK cannot request an ACK")
         if self.operation == Operation.TURN and self.attempt and not self.ack_requested:
@@ -75,12 +89,16 @@ class Frame:
     def _message(self, signed: bool) -> bytes:
         flags = (WIRE_VERSION << 6) | (SIGNED if signed else 0) | (int(self.operation) << 3)
         flags |= (self.ack_requested << 2) | self.attempt
+        digest = b""
+        if self.ack_digest is not None:
+            flags |= ACK_DIGEST
+            digest = bytes([self.ack_digest])
         header = struct.pack("<BHI", flags, self.game_id, self.match_id)
-        return header + self.turn.to_bytes(3, "little") + self.body
+        return header + self.turn.to_bytes(3, "little") + self.body + digest
 
     def signing_bytes(self) -> bytes:
-        """The transmitted header (SIGNED set) and game body, in wire order."""
-        if len(self.body) > MAX_SIGNED_BODY:
+        """All bytes preceding the signature, starting with the header with SIGNED set."""
+        if len(self.body) + int(self.ack_digest is not None) > MAX_SIGNED_BODY:
             raise ProtocolError("signed body too large")
         return self._message(True)
 
@@ -103,16 +121,15 @@ class Frame:
         flags, game_id, match_id = struct.unpack_from("<BHI", raw)
         if flags >> 6 != WIRE_VERSION:
             raise ProtocolError("unsupported version")
-        signed = bool(flags & SIGNED)
-        if signed and len(raw) < HEADER_SIZE + SIGNATURE_SIZE:
-            raise ProtocolError("truncated signed frame")
-        try:
-            operation = Operation((flags >> 3) & 3)
-        except ValueError as exc:
-            raise ProtocolError("reserved operation") from exc
-        end = len(raw) - SIGNATURE_SIZE if signed else len(raw)
+        signature_at = len(raw) - (SIGNATURE_SIZE if flags & SIGNED else 0)
+        body_end = signature_at - (1 if flags & ACK_DIGEST else 0)
+        if body_end < HEADER_SIZE:
+            raise ProtocolError("truncated frame trailer")
+        operation = Operation((flags >> 3) & 1)
+        digest = raw[body_end] if flags & ACK_DIGEST else None
         return cls(game_id, match_id, int.from_bytes(raw[7:10], "little"),
-                   raw[HEADER_SIZE:end], operation, bool(flags & 4), flags & 3, raw[end:])
+                   raw[HEADER_SIZE:body_end], operation, bool(flags & 4), flags & 3,
+                   raw[signature_at:], digest)
 
     def retry(self, attempt: int, signer: Callable[[bytes], bytes] | None = None) -> "Frame":
         """Prepare a later attempt of this action, signing the updated header if needed."""
@@ -126,9 +143,12 @@ class Frame:
             return retry.sign(signer)
         return retry
 
-    def ack(self, body: bytes = b"") -> "Frame":
+    def ack(self, body: bytes = b"", *, include_digest: bool = False) -> "Frame":
         """Prepare a separate ACK after accepting a TURN."""
         if self.operation != Operation.TURN or not self.ack_requested:
             raise ProtocolError("ACK not requested")
+        if type(include_digest) is not bool:
+            raise ProtocolError("invalid ACK digest option")
+        digest = payload_digest(self.body) if include_digest else None
         return Frame(self.game_id, self.match_id, self.turn, body, Operation.ACK,
-                     attempt=self.attempt)
+                     attempt=self.attempt, ack_digest=digest)

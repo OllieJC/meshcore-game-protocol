@@ -7,7 +7,7 @@ from cryptography.exceptions import InvalidSignature
 
 from mcgp.protocol import Frame, MAX_BODY, MAX_FRAME, MAX_MATCH_ID, MAX_TURN, Operation
 from mcgp.protocol import MIN_FRAME, MAX_SIGNED_BODY, SIGNATURE_SIZE, SIGNED, ProtocolError, WIRE_VERSION
-from mcgp.protocol import new_match_id
+from mcgp.protocol import ACK_DIGEST, new_match_id, payload_digest
 
 from wire_fixtures import PRIVATE_KEYS, PUBLIC_KEYS, seal
 
@@ -27,8 +27,11 @@ class CodecTests(unittest.TestCase):
                     vector["game_id"], vector["match_id"], vector["turn"],
                     bytes.fromhex(vector["body_hex"]), Operation(vector["operation"]),
                     vector["ack_requested"], vector["attempt"],
-                    bytes.fromhex(vector["signature_hex"]),
+                    bytes.fromhex(vector["signature_hex"]), vector.get("ack_digest"),
                 )
+                if frame.ack_digest is not None:
+                    body = bytes.fromhex(vector["acknowledged_body_hex"])
+                    self.assertEqual(payload_digest(body), frame.ack_digest)
                 if frame.signature:
                     self.assertEqual(frame.signing_bytes().hex(), vector["signing_bytes_hex"])
                     self.assertEqual(frame.encode()[:-64], frame.signing_bytes())
@@ -60,14 +63,17 @@ class CodecTests(unittest.TestCase):
                 frame.sign(lambda message: invalid)
 
     def test_all_flag_bytes(self):
-        base = Frame(0xFF00, MID, 0, signature=bytes(SIGNATURE_SIZE)).encode()
-        valid = {bit | low for bit in (0, SIGNED) for low in (0, 4, 5, 6, 7, 8, 9, 10, 11)}
+        base = Frame(0xFF00, MID, 2).encode()
+        valid = {bit | low for bit in (0, ACK_DIGEST, SIGNED, SIGNED | ACK_DIGEST)
+                 for low in (0, 4, 5, 6, 7, 8, 9, 10, 11)}
         for flags in range(256):
             with self.subTest(flags=flags):
                 raw = bytes([flags]) + base[1:]
+                raw += bytes(1 if flags & ACK_DIGEST else 0) + bytes(64 if flags & SIGNED else 0)
                 if flags in valid:
                     frame = Frame.decode(raw)
-                    self.assertEqual(frame.operation, (flags >> 3) & 3)
+                    self.assertEqual(frame.operation, (flags >> 3) & 1)
+                    self.assertEqual(frame.ack_digest, 0 if flags & ACK_DIGEST else None)
                     self.assertEqual(frame.ack_requested, bool(flags & 4))
                     self.assertEqual(frame.attempt, flags & 3)
                     self.assertEqual(frame.encode(), raw)
@@ -111,6 +117,28 @@ class CodecTests(unittest.TestCase):
                     *(frame.encode()[:size] for size in range(MIN_FRAME + SIGNATURE_SIZE))):
             with self.subTest(raw=raw), self.assertRaises(ProtocolError):
                 Frame.decode(raw)
+
+    def test_digest_budget_and_retries(self):
+        for sig in (b"", bytes(64)):
+            limit = MAX_BODY - len(sig) - 1
+            frame = Frame(0xff00, MID, 2, bytes(limit), signature=sig, ack_digest=0)
+            self.assertEqual(len(frame.encode()), MAX_FRAME)
+            self.assertEqual(Frame.decode(frame.encode()), frame)
+            with self.assertRaises(ProtocolError):
+                Frame(0xff00, MID, 2, bytes(limit + 1), signature=sig, ack_digest=255)
+        with self.assertRaises(ProtocolError):
+            Frame(0xff00, MID, 2, bytes(MAX_SIGNED_BODY), ack_digest=0).signing_bytes()
+        for digest in (True, -1, 256, b"x"):
+            with self.assertRaises(ProtocolError):
+                Frame(0xff00, MID, 1, ack_digest=digest)
+        turn = seal(Frame(0xff00, MID, 2, bytes.fromhex("ff02"), ack_requested=True, ack_digest=255), "A")
+        retry = turn.retry(1, PRIVATE_KEYS["A"].sign)
+        self.assertEqual(retry.ack_digest, 255)
+        self.assertNotEqual(turn.signature, retry.signature)
+        self.assertEqual(retry.ack(b"game data", include_digest=True).ack_digest, 1)
+        self.assertIsNone(retry.ack().ack_digest)
+        with self.assertRaises(ProtocolError):
+            retry.ack(include_digest="no")
 
     def test_attempts_and_ack_payload(self):
         frame = seal(Frame(0xFF00, MID, 1, b"\x04", ack_requested=True), "A")

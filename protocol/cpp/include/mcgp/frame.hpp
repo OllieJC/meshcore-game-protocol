@@ -18,6 +18,7 @@ using Signer = std::function<Signature(const Bytes&)>;
 constexpr std::size_t header_size = 10;
 constexpr std::size_t max_frame_size = 165;
 constexpr std::uint8_t signed_bit = 0x20;
+constexpr std::uint8_t ack_digest_bit = 0x10;
 enum class Operation : std::uint8_t { turn = 0, ack = 1 };
 
 struct Frame {
@@ -29,7 +30,14 @@ struct Frame {
     bool ack_requested = false;
     std::uint8_t attempt = 0;
     std::optional<Signature> signature;
+    std::optional<std::uint8_t> ack_digest;
 };
+
+inline std::uint8_t payload_digest(const Bytes& body) {
+    std::uint8_t sum = 0;
+    for (auto byte : body) sum = static_cast<std::uint8_t>(sum + byte);
+    return sum;
+}
 
 inline void validate(const Frame& f, bool signed_packet) {
     if (f.game_id < 0x10 || f.game_id == 0xffff || !f.match_id || f.turn > 0xffffff)
@@ -39,7 +47,10 @@ inline void validate(const Frame& f, bool signed_packet) {
     if (f.attempt > 3 || (f.operation == Operation::ack && f.ack_requested) ||
         (f.operation == Operation::turn && f.attempt && !f.ack_requested))
         throw std::invalid_argument("invalid acknowledgement or attempt flags");
-    if (f.body.size() > max_frame_size - header_size - (signed_packet ? Signature{}.size() : 0))
+    if (f.ack_digest && f.operation == Operation::turn && f.turn == 0)
+        throw std::invalid_argument("initial TURN cannot acknowledge a previous TURN");
+    const auto trailers = (signed_packet ? Signature{}.size() : 0) + (f.ack_digest ? 1 : 0);
+    if (f.body.size() > max_frame_size - header_size - trailers)
         throw std::invalid_argument("game body too large");
 }
 
@@ -58,7 +69,7 @@ inline std::uint32_t read_le(const Bytes& in, unsigned offset, unsigned width) {
 
 inline Bytes message(const Frame& f, bool signed_packet) {
     validate(f, signed_packet);
-    const auto flags = (signed_packet ? signed_bit : 0) |
+    const auto flags = (signed_packet ? signed_bit : 0) | (f.ack_digest ? ack_digest_bit : 0) |
                        (static_cast<unsigned>(f.operation) << 3) |
                        (f.ack_requested ? 4 : 0) | f.attempt;
     Bytes out{static_cast<std::uint8_t>(flags)};
@@ -66,6 +77,7 @@ inline Bytes message(const Frame& f, bool signed_packet) {
     append_le(out, f.match_id, 4);
     append_le(out, f.turn, 3);
     out.insert(out.end(), f.body.begin(), f.body.end());
+    if (f.ack_digest) out.push_back(*f.ack_digest);
     return out;
 }
 } // namespace detail
@@ -93,10 +105,14 @@ inline Frame decode(const Bytes& raw) {
         end -= sig.size();
         std::copy(end, raw.end(), sig.begin());
     }
+    if (flags & ack_digest_bit) {
+        if (end == raw.begin() + header_size) throw std::invalid_argument("missing ACK digest");
+        f.ack_digest = *--end;
+    }
     f.game_id = static_cast<std::uint16_t>(detail::read_le(raw, 1, 2));
     f.match_id = detail::read_le(raw, 3, 4);
     f.turn = detail::read_le(raw, 7, 3);
-    f.operation = static_cast<Operation>((flags >> 3) & 3);
+    f.operation = static_cast<Operation>((flags >> 3) & 1);
     f.ack_requested = (flags & 4) != 0;
     f.attempt = flags & 3;
     f.body.assign(raw.begin() + header_size, end);
@@ -104,7 +120,7 @@ inline Frame decode(const Bytes& raw) {
     return f;
 }
 
-inline Frame ack_for(const Frame& turn, Bytes body = {}) {
+inline Frame ack_for(const Frame& turn, Bytes body = {}, bool include_digest = false) {
     validate(turn, turn.signature.has_value());
     if (turn.operation != Operation::turn || !turn.ack_requested)
         throw std::invalid_argument("no acknowledgement requested");
@@ -115,6 +131,7 @@ inline Frame ack_for(const Frame& turn, Bytes body = {}) {
     ack.attempt = turn.attempt;
     ack.operation = Operation::ack;
     ack.body = std::move(body);
+    if (include_digest) ack.ack_digest = payload_digest(turn.body);
     validate(ack, false);
     return ack;
 }

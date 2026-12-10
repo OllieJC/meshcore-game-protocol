@@ -18,9 +18,9 @@ inline Role opponent(Role player) { return player == Role::x ? Role::o : Role::x
 class Match {
 public:
     Match(std::uint32_t id, Role role, Verifier verify = {}, mcgp::Signer sign = {},
-          bool require_signatures = false)
+          bool require_signatures = false, bool send_ack_digest = false)
         : id_(id), role_(role), verify_(std::move(verify)), sign_(std::move(sign)),
-          required_(require_signatures) {
+          required_(require_signatures), send_digest_(send_ack_digest) {
         if (role != Role::x && role != Role::o && role != Role::spectator)
             throw std::invalid_argument("invalid match role");
         if (!id || (role == Role::spectator && sign_) || (sign_ && !verify_) ||
@@ -54,6 +54,7 @@ public:
         f.turn = next_;
         f.ack_requested = request_ack;
         if (cell) f.body.push_back(static_cast<std::uint8_t>(*cell));
+        if (send_digest_ && next_ >= 2) f.ack_digest = mcgp::payload_digest(history_[next_ - 1].body);
         sign_local(f);
         commit(f);
         if (request_ack) pending_ = f;
@@ -68,13 +69,16 @@ public:
         if (f.operation == mcgp::Operation::ack) {
             if (!pending_ || pending_->turn != f.turn || f.attempt > pending_->attempt ||
                 !f.body.empty() || !authentic(f, opponent(owner))) return Result::ignored;
+            if (f.ack_digest && *f.ack_digest != mcgp::payload_digest(pending_->body)) return Result::ignored;
             pending_.reset();
             return Result::accepted;
         }
         if (f.turn > next_ || !authentic(f, owner)) return Result::ignored;
+        if (f.ack_digest && (f.turn < 2 || *f.ack_digest != mcgp::payload_digest(history_[f.turn - 1].body)))
+            return Result::ignored;
         if (f.turn < next_) {
             const auto& old = history_[f.turn];
-            return old.body == f.body && old.ack_requested == f.ack_requested &&
+            return old.body == f.body && old.ack_requested == f.ack_requested && old.ack_digest == f.ack_digest &&
                    old.signature.has_value() == f.signature.has_value()
                    ? Result::duplicate : Result::conflict;
         }
@@ -92,7 +96,7 @@ public:
             role_ != opponent(actor(f.turn)) || receive(f) != Result::duplicate) return {};
         const auto bit = 1u << f.attempt;
         if (answered_[f.turn] & bit) return {};
-        auto reply = mcgp::ack_for(f);
+        auto reply = mcgp::ack_for(f, {}, send_digest_);
         sign_local(reply);
         answered_[f.turn] |= bit;
         return reply;
@@ -128,6 +132,7 @@ private:
     Verifier verify_;
     mcgp::Signer sign_;
     bool required_;
+    bool send_digest_;
     std::string board_ = ".........";
     unsigned next_ = 0;
     std::array<mcgp::Frame, 10> history_{};

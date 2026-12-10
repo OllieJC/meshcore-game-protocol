@@ -21,8 +21,8 @@ class GameTests(unittest.TestCase):
         cls.exe = compile_driver(GAME, tmp.name)
 
     @contextmanager
-    def peer(self, role, mode="plain"):
-        with subprocess.Popen([self.exe, role, str(MID), mode, KEYS["X"], KEYS["O"]],
+    def peer(self, role, mode="plain", digest=False):
+        with subprocess.Popen([self.exe, role, str(MID), mode, KEYS["X"], KEYS["O"], str(int(digest))],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
             def command(line):
                 proc.stdin.write(line + "\n")
@@ -100,6 +100,47 @@ class GameTests(unittest.TestCase):
             wrong_move = raw[:-64] + wrong_key.sign(raw[:-64])
             self.assertEqual(o("receive " + wrong_move.hex()), "ignored")
             self.assertEqual(o("state"), "......... 1 0")
+
+    def test_digest_replies_between_python_and_cpp(self):
+        from dataclasses import replace
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from mcgp.protocol import Frame
+        from mcgp_tictactoe.match import Match
+
+        private = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+        for mode in ("plain", "required"):
+            signed = mode == "required"
+            rows = {r["name"].split(" (")[0]: r["frame_hex"] for r in VECTORS["valid"]
+                    if "ack_digest" in r and bool(r["signer"]) == signed}
+            with self.subTest(mode=mode), self.peer("O", mode, digest=True) as o:
+                x = Match(MID, "X", send_ack_digest=True, x_key=bytes.fromhex(KEYS["X"]),
+                          o_key=bytes.fromhex(KEYS["O"]), require_signatures=signed,
+                          signer=private.sign if signed else None)
+                def send(frame):
+                    return o("receive " + frame.encode().hex())
+
+                setup = x.play()
+                self.assertEqual(send(setup), "processed")
+                ack = o("ack " + setup.encode().hex())
+                self.assertEqual(ack, rows["O ACKs setup with digest"])
+                x.receive(Frame.decode(bytes.fromhex(ack)))
+                move = x.play(4)
+                self.assertEqual(send(move), "processed")
+                self.assertEqual(o("ack " + move.encode().hex()), rows["O ACKs centre with digest"])
+                reply = o("play 0 1")
+                self.assertEqual(reply, rows["O plays top-left and includes the centre digest"])
+                ack = x.receive(Frame.decode(bytes.fromhex(reply)), defer_ack=False)
+                self.assertEqual(ack.encode().hex(), rows["X ACKs top-left with digest"])
+                next_move = x.play(3)
+                for frame in (ack, next_move):
+                    bad = replace(frame, ack_digest=4)
+                    if signed:
+                        bad = bad.sign(private.sign)
+                    self.assertEqual(send(bad), "ignored")
+                    self.assertEqual(o("state"), "O...X.... 3 1")
+                self.assertEqual(send(next_move), "processed")
+                self.assertEqual(send(ack), "ignored")
+                self.assertEqual(o("state"), "O..XX.... 4 0")
 
     def test_python_and_cpp_finish_each_published_match(self):
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey

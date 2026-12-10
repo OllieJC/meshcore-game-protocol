@@ -20,11 +20,14 @@ Here a player sends action byte `04` in an experimental game (`0xFF20`) and requ
  A   game       match         turn    action
 ```
 
-**To sign any TURN or ACK**, set bit `0x20`, sign the header and body exactly as they will be sent, then append the 64-byte Ed25519 result. In this example that changes the first byte from `04` to `24`. The player's existing MeshCore private key can stay on the radio. For verification, use the public key from the expected player's advert or a shared contact. No handshake is needed.
+**To include an ACK digest**, set `0x10` and append the sum of the accepted TURN’s game bytes modulo 256. For the example above, the digest is `04`. Place it after your own game body. On a standalone ACK it refers to the numbered TURN. On a reply TURN it refers to the preceding TURN.
+
+**To sign any TURN or ACK**, set bit `0x20`, sign everything assembled so far (including any digest), then append the 64-byte Ed25519 result. In this example that changes the first byte from `04` to `24`. The player's existing MeshCore private key can stay on the radio. For verification, use the public key from the expected player's advert or a shared contact. No handshake is needed.
 
 ## Receive a reply
 
 - Check the frame length, flags, channel, game and match. Find the expected player using the game rules. With the signing bit set, verify the last 64 bytes against the preceding bytes. Reject a missing required signature, an invalid signature or an unknown signer. A UI can show **verified signature** or **unsigned** on accepted replies.
+- If `0x10` is set, read the last byte before the signature (or the last packet byte when unsigned). Compare it with the referenced TURN’s payload checksum. Discard the entire reply on a mismatch.
 - For a TURN, check the sequence and validate the action against the current state. Commit it once. The immediately following legal opponent move can confirm your pending move when the game specifies that rule.
 - If the move asks for confirmation and your next move can acknowledge it, start a three-minute timer. Sending your move cancels the timer. If it expires, automatically send a separate ACK with the same game, match, turn and attempt. Its request bit is clear. A spectator always stays silent.
 - For an ACK, check its responder, body and reference to a pending local attempt. Update delivery status. The board and turn order stay the same. [Example of a five-packet exchange](reliability.md)
@@ -33,11 +36,11 @@ Here a player sends action byte `04` in an experimental game (`0xFF20`) and requ
 
 Persist accepted actions, the match context, pending attempts and which attempts you acknowledged. Replaying a duplicate must never apply a move twice. Discard an out-of-order move or buffer a bounded number until the gap is filled. Preserve the first valid action if a different action arrives for an occupied turn. A returning player or spectator needs the missing valid records before resuming.
 
-If a requested confirmation is missing, allow six minutes per send. Preserve the action, increment the attempt field and sign the new header when signing. The default sends twice more, at six and twelve minutes. Cancel retries as soon as a valid ACK or reply TURN arrives. After a final six-minute wait, report unconfirmed delivery and continue to accept late evidence. [Reliability](reliability.md)
+If a requested confirmation is missing, allow six minutes per send. Preserve the action and any digest, increment the attempt and re-sign the packet when signing. The default sends twice more, at six and twelve minutes. Cancel retries as soon as a valid ACK or reply TURN arrives. After a final six-minute wait, report unconfirmed delivery and continue to accept late evidence. [Reliability](reliability.md)
 
 ## Connect a companion
 
-Use stock group datagrams. A USB flood send on test channel slot 1 has command body `3e 01 ff ff ff` followed by the complete MCGP frame. To sign, give the header and body to the stock radio signing commands before submission. Poll the inbox and validate the channel slot, outer type and data length before passing an incoming frame to the game. The radio's queue response concerns local submission. Game acceptance comes from a valid reply. [Companion command details](meshcore-compatibility.md)
+Use stock group datagrams. A USB flood send on test channel slot 1 has command body `3e 01 ff ff ff` followed by the complete MCGP frame. To sign, give the header, game body and any digest to the stock radio signing commands before submission. Poll the inbox and validate the channel slot, outer type and data length before passing an incoming frame to the game. The radio's queue response concerns local submission. Game acceptance comes from a valid reply. [Companion command details](meshcore-compatibility.md)
 
 ## Test and register
 

@@ -146,6 +146,102 @@
       "signing_bytes_hex": null,
       "signature_hex": "",
       "frame_hex": "0a00ff7856341203020103c0"
+    },
+    {
+      "name": "ACK with game body and wrapping digest (unsigned)",
+      "game_id": 65280,
+      "match_id": 305419896,
+      "turn": 7,
+      "operation": 1,
+      "ack_requested": false,
+      "attempt": 0,
+      "body_hex": "03c0",
+      "acknowledged_body_hex": "ff02",
+      "ack_digest": 1,
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "1800ff7856341207000003c001"
+    },
+    {
+      "name": "reply TURN with digest of previous action (unsigned)",
+      "game_id": 65280,
+      "match_id": 305419896,
+      "turn": 8,
+      "operation": 0,
+      "ack_requested": true,
+      "attempt": 0,
+      "body_hex": "aabb",
+      "acknowledged_body_hex": "ff02",
+      "ack_digest": 1,
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "1400ff78563412080000aabb01"
+    },
+    {
+      "name": "ACK for empty setup with zero digest (unsigned)",
+      "game_id": 65280,
+      "match_id": 305419896,
+      "turn": 0,
+      "operation": 1,
+      "ack_requested": false,
+      "attempt": 0,
+      "body_hex": "",
+      "acknowledged_body_hex": "",
+      "ack_digest": 0,
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "1800ff7856341200000000"
+    },
+    {
+      "name": "ACK with game body and wrapping digest (signed)",
+      "game_id": 65280,
+      "match_id": 305419896,
+      "turn": 7,
+      "operation": 1,
+      "ack_requested": false,
+      "attempt": 0,
+      "body_hex": "03c0",
+      "acknowledged_body_hex": "ff02",
+      "ack_digest": 1,
+      "signer": "B",
+      "signing_bytes_hex": "3800ff7856341207000003c001",
+      "signature_hex": "0fa7877c4eacaca4e35984e8039cd44a327a81501ce66a00c20ab614cdf5623d321d14caa9b61f44ea478058af142eb009d4b99a0685618386fa4e6f7870d50e",
+      "frame_hex": "3800ff7856341207000003c0010fa7877c4eacaca4e35984e8039cd44a327a81501ce66a00c20ab614cdf5623d321d14caa9b61f44ea478058af142eb009d4b99a0685618386fa4e6f7870d50e"
+    },
+    {
+      "name": "reply TURN with digest of previous action (signed)",
+      "game_id": 65280,
+      "match_id": 305419896,
+      "turn": 8,
+      "operation": 0,
+      "ack_requested": true,
+      "attempt": 0,
+      "body_hex": "aabb",
+      "acknowledged_body_hex": "ff02",
+      "ack_digest": 1,
+      "signer": "B",
+      "signing_bytes_hex": "3400ff78563412080000aabb01",
+      "signature_hex": "4744408ec57a499a6ff7169b249926d7ae9753e0629e4752359896ed4f37faec6d540cae9fe153ef1b94483f97c7eeafe9e035999c0559726c7b6ca4beb1c40c",
+      "frame_hex": "3400ff78563412080000aabb014744408ec57a499a6ff7169b249926d7ae9753e0629e4752359896ed4f37faec6d540cae9fe153ef1b94483f97c7eeafe9e035999c0559726c7b6ca4beb1c40c"
+    },
+    {
+      "name": "ACK for empty setup with zero digest (signed)",
+      "game_id": 65280,
+      "match_id": 305419896,
+      "turn": 0,
+      "operation": 1,
+      "ack_requested": false,
+      "attempt": 0,
+      "body_hex": "",
+      "acknowledged_body_hex": "",
+      "ack_digest": 0,
+      "signer": "B",
+      "signing_bytes_hex": "3800ff7856341200000000",
+      "signature_hex": "4206d1eed1d2bbc9448f3c7a8a3b3a142304c90838ddacbaa36e0636f198bab15da93ebfff62082335a8c0dcf92bc012a01cd0c3cdb0f40d811ea5d07e076900",
+      "frame_hex": "3800ff78563412000000004206d1eed1d2bbc9448f3c7a8a3b3a142304c90838ddacbaa36e0636f198bab15da93ebfff62082335a8c0dcf92bc012a01cd0c3cdb0f40d811ea5d07e076900"
     }
   ],
   "invalid": [
@@ -158,8 +254,8 @@
       "frame_hex": "601000010000000000001d77a26f8cf2093ac80bcd5d749ed310e781aaf0bb915f0515f762e430214ae1f62a48a36caf7424b3d76b29569db3eefa8a3e9fe4804a0d9db62a26d4b8f909"
     },
     {
-      "name": "reserved operation 2",
-      "frame_hex": "301000010000000000001d77a26f8cf2093ac80bcd5d749ed310e781aaf0bb915f0515f762e430214ae1f62a48a36caf7424b3d76b29569db3eefa8a3e9fe4804a0d9db62a26d4b8f909"
+      "name": "signed ACK missing digest byte",
+      "frame_hex": "3800ff7856341201000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
     },
     {
       "name": "ACK requests ACK",
@@ -180,6 +276,14 @@
     {
       "name": "zero Match ID",
       "frame_hex": "201000000000000000001d77a26f8cf2093ac80bcd5d749ed310e781aaf0bb915f0515f762e430214ae1f62a48a36caf7424b3d76b29569db3eefa8a3e9fe4804a0d9db62a26d4b8f909"
+    },
+    {
+      "name": "unsigned ACK missing digest byte",
+      "frame_hex": "1800ff78563412010000"
+    },
+    {
+      "name": "initial TURN cannot carry an ACK digest",
+      "frame_hex": "1000ff7856341200000000"
     }
   ],
   "invalid_signatures": [
@@ -192,6 +296,11 @@
       "name": "valid signature from the other player",
       "frame_hex": "2001ffffffffff563412aa6d96b04c72a8bb6b994df59c51eb314236c27624de1c026855cc32568088f79d174e3b8b730a6d510781f1db3b6381de75e4d403219f5bf6ecc538434d8d7103",
       "expected_signer": "A"
+    },
+    {
+      "name": "digest altered after signing",
+      "frame_hex": "3800ff78563412000000014206d1eed1d2bbc9448f3c7a8a3b3a142304c90838ddacbaa36e0636f198bab15da93ebfff62082335a8c0dcf92bc012a01cd0c3cdb0f40d811ea5d07e076900",
+      "expected_signer": "B"
     }
   ]
 }

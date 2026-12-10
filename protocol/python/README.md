@@ -11,6 +11,8 @@ assert Frame.decode(turn.encode()) == turn
 
 The caller selects the channel, expected participant and game handler. To sign, use `turn.sign(radio.sign)` or another Ed25519 signing callback. To verify a decoded signed frame, check `frame.signature` against `frame.signing_bytes()` with the expected contact's public key before accepting it.
 
+After accepting a TURN, `turn.ack(include_digest=True)` builds a standalone ACK with its checksum. For a reply TURN, pass `ack_digest=payload_digest(previous.body)` to `Frame`. Import `payload_digest` from `mcgp.protocol`. On receipt, `frame.body` excludes both trailers and `frame.ack_digest is None` means the digest is absent.
+
 `mcgp.transport.Transport` defines the send interface. `mcgp.simulation.Network` can deliver, drop, duplicate or delay datagrams using a virtual clock. To use a USB radio, install `.[companion]`, open a pyserial stream and construct `mcgp.companion.UsbCompanion(stream, channel_index)`. Call `start()` before sending or polling. [MeshCore companion commands](../../docs/meshcore-compatibility.md)
 
 From the repository root:

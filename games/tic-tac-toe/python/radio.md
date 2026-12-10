@@ -7,7 +7,7 @@ python -m pip install . './games/tic-tac-toe[companion]'
 python -c 'from mcgp.protocol import new_match_id; print(hex(new_match_id()))'
 ```
 
-These commands require both players to sign. To make signing optional, omit `--require-signatures` and pass `--sign` only on radios that should sign. Supply the contact keys for any players whose signatures you will receive. For plain play, omit all signing and contact options. Replace the placeholders with the contact keys and use the agreed Match ID, USB ports and slots. Start O and the optional spectator before X. Each player follows a short scripted cell preference list. The default scripts give X a win.
+Add `--ack-digest` on a player’s device to include a checksum in its replies. These commands require both players to sign. To make signing optional, omit `--require-signatures` and pass `--sign` only on radios that should sign. Supply the contact keys for any players whose signatures you will receive. For plain play, omit all signing and contact options. Replace the placeholders with the contact keys and use the agreed Match ID, USB ports and slots. Start O and the optional spectator before X. Each player follows a short scripted cell preference list. The default scripts give X a win.
 
 ```sh
 x_key='<X radio public key in hex>'

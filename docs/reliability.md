@@ -1,10 +1,12 @@
 # Acknowledgements and retries
 
-**Give the other player three minutes to move. Give each transmission six minutes to be confirmed.** These are recommended defaults for games in which the next legal move acknowledges the previous one. Clients can choose different waits or retry counts within the four wire attempt values. They need no agreement on timers. Each device uses its own local clock. No timestamp or extra flag travels on the wire.
+**Give the other player three minutes to move. Give each transmission six minutes to be confirmed.** These are recommended defaults for games in which the next legal move acknowledges the previous one. Clients can choose different waits or retry counts within the four wire attempt values. They need no agreement on timers. Each device measures the waits on its own clock.
 
 ## When you receive a move
 
-After accepting a TURN that requests confirmation, start a three-minute timer. If you play before it expires, your TURN also acknowledges that move (TURN+ACK). Cancel the timer. Otherwise, send one standalone ACK when the timer expires. You can still play later.
+After accepting a TURN that requests confirmation, start a three-minute timer. If you play before it expires, your TURN also acknowledges that move (TURN+ACK) and you cancel the timer. Otherwise, send one standalone ACK when the timer expires. You can still play later.
+
+Either reply can include the one-byte ACK digest of the accepted move. Check a received digest before clearing a pending turn or committing the reply move.
 
 The timer starts when you **accept** the action, even if the first copy you receive is a retry. Another copy of that same attempt does not restart it. If the sender later retries an action you already accepted, you can immediately ACK the new attempt without applying it again. Cancel any outstanding ACK for that action. Spectators stay silent.
 

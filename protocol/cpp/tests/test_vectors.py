@@ -17,7 +17,8 @@ class CodecTests(unittest.TestCase):
         for v in vectors["valid"]:
             fields = ("valid", v["frame_hex"], keys.get(v["signer"], "-"), v["game_id"],
                       v["match_id"], v["turn"], v["operation"], int(v["ack_requested"]),
-                      v["attempt"], v["body_hex"] or "-", v["signature_hex"] or "-")
+                      v["attempt"], v["body_hex"] or "-", v["signature_hex"] or "-",
+                      v.get("ack_digest", -1), v.get("acknowledged_body_hex") or "-")
             lines.append(" ".join(map(str, fields)))
         lines.extend("invalid " + v["frame_hex"] for v in vectors["invalid"])
         lines.extend(f"bad-signature {v['frame_hex']} {keys[v['expected_signer']]}"

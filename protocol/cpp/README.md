@@ -18,7 +18,7 @@ int main() {
 }
 ```
 
-Codec errors throw `std::invalid_argument`. A signed outgoing frame sets `frame.signature = signer(mcgp::signing_bytes(frame))` before encoding. The callback can sign on a companion radio. Use `mcgp::retry(frame, attempt, signer)` to re-sign after changing the attempt. Call `mcgp::ack_for(frame)` only after game acceptance.
+Codec errors throw `std::invalid_argument`. A signed outgoing frame sets `frame.signature = signer(mcgp::signing_bytes(frame))` before encoding. The callback can sign on a companion radio. Use `mcgp::retry(frame, attempt, signer)` to re-sign after changing the attempt. Call `mcgp::ack_for(frame)` only after game acceptance. Use `mcgp::ack_for(frame, {}, true)` to include the digest. On a reply TURN, assign `reply.ack_digest = mcgp::payload_digest(previous.body)`. Decoding exposes the optional digest separately from the game body.
 
 Decoding checks structure. Check a signed frame against the expected participant's public key before using it. The optional `<mcgp/ed25519.hpp>` adapter provides `mcgp::verify(contact, signing_bytes(frame), *frame.signature)`. It uses OpenSSL's Ed25519 verification and links with `-lcrypto`. A host can supply its own verifier. [OpenSSL Ed25519](https://docs.openssl.org/3.0/man7/EVP_SIGNATURE-ED25519/)
 

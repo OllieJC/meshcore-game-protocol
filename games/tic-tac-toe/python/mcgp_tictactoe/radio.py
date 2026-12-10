@@ -31,6 +31,7 @@ def main() -> None:
     parser.add_argument("--channel-index", required=True, type=int, help="configured test channel slot")
     parser.add_argument("--x-key", type=contact_key, help="verified X radio public key in hex")
     parser.add_argument("--o-key", type=contact_key, help="verified O radio public key in hex")
+    parser.add_argument("--ack-digest", action="store_true", help="include a one-byte checksum in replies")
     parser.add_argument("--sign", action="store_true", help="sign this player's TURNs and ACKs")
     parser.add_argument("--require-signatures", action="store_true",
                         help="require both players to sign every TURN and ACK")
@@ -52,7 +53,8 @@ def main() -> None:
                 expected[args.role] = radio.public_key
             signing = args.role != "S" and (args.sign or args.require_signatures)
             match = Match(args.match_id, args.role, channel=radio.channel,
-                          x_key=expected["X"], o_key=expected["O"], path=args.state, rng=SystemRandom(),
+                          x_key=expected["X"], o_key=expected["O"], path=args.state,
+                          rng=SystemRandom(), send_ack_digest=args.ack_digest,
                           require_signatures=args.require_signatures, signer=radio.sign if signing else None)
             client = Client(radio)
             client.add(match)

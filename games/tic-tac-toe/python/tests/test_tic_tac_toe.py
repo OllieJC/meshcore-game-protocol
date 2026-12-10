@@ -53,6 +53,51 @@ class MatchTests(unittest.TestCase):
         self.assertIsNone(self.x.pending)
         self.assertIsNone(self.x.retry_due(1000))
 
+    def test_digest_on_explicit_and_implicit_replies(self):
+        # X and the spectator verify digests even when their own send preference is off.
+        o = make_match(MID, "O", send_ack_digest=True)
+        self.assertEqual(o.receive(self.x.history[0]).ack_digest, 0)
+        move = self.x.play(4, now=0)
+        with self.assertRaises(ProtocolError):
+            o.receive(seal(replace(move, ack_digest=0), "X"))
+        self.s.receive(move)
+        o.receive(move, now=0)
+        ack = o.ack_due(180)
+        self.assertEqual((ack.turn, ack.ack_digest), (1, 4))
+        reply = o.play(0)
+        self.assertEqual((reply.turn, reply.body.hex(), reply.ack_digest), (2, "00", 4))
+        for bad in (seal(replace(ack, ack_digest=0), "O"),
+                    seal(replace(reply, ack_digest=0), "O")):
+            with self.assertRaises(ProtocolError):
+                self.x.receive(bad)
+            self.assertEqual((self.x.next_turn, self.x.pending), (2, Pending(1)))
+        with self.assertRaises(ProtocolError):
+            self.s.receive(seal(replace(reply, ack_digest=0), "O"))
+        self.assertIsNone(self.s.receive(reply))
+        self.assertIsNone(self.x.receive(reply))
+        self.assertEqual((self.x.board, self.x.pending), (self.s.board, None))
+        self.assertIsNone(self.x.receive(ack))  # Delayed standalone ACK.
+        with self.assertRaises(TurnConflict):
+            self.s.receive(seal(replace(reply, ack_digest=None), "O"))
+
+    def test_digest_persists_across_retry_and_recovery(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "o.json"
+            o = make_match(MID, "O", path=path, send_ack_digest=True)
+            o.receive(self.x.history[0])
+            o.receive(self.x.play(4, now=0))
+            reply = o.play(0, now=0)
+            restored = make_match(MID, "O", path=path)
+            retry = restored.retry_due(360)
+            self.assertEqual((retry.ack_digest, retry.attempt), (4, 1))
+            self.assertNotEqual(retry.signature, reply.signature)
+            self.x.receive(retry)
+            obj = json.loads(path.read_bytes())
+            obj["history"][-1] = seal(replace(reply, ack_digest=0), "O").encode().hex()
+            path.write_text(json.dumps(obj))
+            with self.assertRaises(ProtocolError):
+                make_match(MID, "O", path=path)
+
     def test_invalid_next_move_cannot_implicitly_confirm(self):
         self.o.receive(self.x.play(4, now=0), sender="X")
         with self.assertRaises(ProtocolError):

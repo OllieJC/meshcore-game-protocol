@@ -1,6 +1,6 @@
 """Cooperative Tic-tac-toe game, delivery tracking and local recovery."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 import json
 from math import isfinite
@@ -10,7 +10,7 @@ from random import Random
 from tempfile import NamedTemporaryFile
 from time import monotonic, time
 
-from mcgp.protocol import Frame, Operation, ProtocolError
+from mcgp.protocol import Frame, Operation, ProtocolError, payload_digest
 from mcgp.transport import Datagram, Transport
 
 GAME_ID = 0x0010
@@ -65,6 +65,13 @@ def _apply(board: str, frame: Frame) -> str:
     return board[:cell] + actor(frame.turn) + board[cell + 1:]
 
 
+def _check_turn_digest(frame: Frame, history: Sequence[Frame]) -> None:
+    if frame.ack_digest is None:
+        return
+    if frame.turn < 2 or frame.ack_digest != payload_digest(history[frame.turn - 1].body):
+        raise ProtocolError("reply TURN digest does not match the preceding move")
+
+
 @dataclass(frozen=True)
 class Pending:
     """Highest reserved attempt for a local action awaiting confirmation."""
@@ -91,7 +98,7 @@ class Match:
                  o_key: bytes | None = None, require_signatures: bool = False,
                  signer: Callable[[bytes], bytes] | None = None, channel: str = "local",
                  path: Path | None = None, rng: Random | None = None,
-                 clock: Callable[[], float] = _local_time) -> None:
+                 clock: Callable[[], float] = _local_time, send_ack_digest: bool = False) -> None:
         Frame(GAME_ID, match_id, 0)
         if role not in ("X", "O", "S"):
             raise ProtocolError("invalid match role")
@@ -117,6 +124,9 @@ class Match:
                 raise ProtocolError("install the signing extra to use MeshCore public keys") from exc
             self._keys = {role: Ed25519PublicKey.from_public_bytes(key)
                           for role, key in keys.items() if key is not None}
+        if type(send_ack_digest) is not bool:
+            raise ProtocolError("invalid ACK digest option")
+        self._send_ack_digest = send_ack_digest
         self._require_signatures = require_signatures
         self._signer = signer
         self.match_id = match_id
@@ -166,7 +176,11 @@ class Match:
             if type(cell) is not int or not 0 <= cell <= 8:
                 raise ProtocolError("invalid cell")
             body = bytes([cell])
-        frame = Frame(GAME_ID, self.match_id, self.next_turn, body, ack_requested=ack_requested)
+        digest = None
+        if self._send_ack_digest and self.next_turn >= 2:
+            digest = payload_digest(self.history[-1].body)
+        frame = Frame(GAME_ID, self.match_id, self.next_turn, body,
+                      ack_requested=ack_requested, ack_digest=digest)
         board = _apply(self.board, frame)
         frame = self._sign(frame)
         replies = self._state.replies
@@ -207,7 +221,7 @@ class Match:
         return self._ack(self._state, self.history[-1])
 
     def _ack(self, state: _State, frame: Frame) -> Frame:
-        reply = self._sign(frame.ack())
+        reply = self._sign(frame.ack(include_digest=self._send_ack_digest))
         replies = list(state.replies)
         replies[frame.turn] |= 1 << frame.attempt
         if state.ack_at is not None and frame.turn == len(state.history) - 1:
@@ -229,6 +243,8 @@ class Match:
             if (pending is not None and frame.turn == pending.turn and frame.attempt <= pending.attempt
                     and sender in (None, other(expected))):
                 self._verify(frame, other(expected))
+                if frame.ack_digest is not None and frame.ack_digest != payload_digest(self.history[frame.turn].body):
+                    raise ProtocolError("ACK digest does not match the pending turn")
                 self._commit(replace(self._state, pending=None, retry_at=None))
             return None
 
@@ -238,11 +254,12 @@ class Match:
         if frame.turn > self.next_turn:
             raise ProtocolError("missing prior turn")
         self._verify(frame, expected)
+        _check_turn_digest(frame, self.history)
         new_turn = frame.turn == self.next_turn
         if not new_turn:
             accepted = self.history[frame.turn]
-            if (accepted.body, accepted.ack_requested, bool(accepted.signature)) != (
-                    frame.body, frame.ack_requested, bool(frame.signature)):
+            if (accepted.body, accepted.ack_requested, accepted.ack_digest, bool(accepted.signature)) != (
+                    frame.body, frame.ack_requested, frame.ack_digest, bool(frame.signature)):
                 raise TurnConflict("conflicting committed action")
         else:
             if self.role == expected:
@@ -338,6 +355,7 @@ class Match:
                         or (reply and not (frame.ack_requested and self.role == other(actor(turn))))):
                     raise ProtocolError("invalid stored ACK")
                 self._verify(frame, actor(turn))
+                _check_turn_digest(frame, frames)
                 board = _apply(board, frame)
                 frames.append(frame)
             pending = None

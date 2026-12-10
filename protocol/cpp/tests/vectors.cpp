@@ -6,21 +6,26 @@ void check_limits() {
     mcgp::Frame f;
     f.game_id = 0xff00;
     f.match_id = 1;
+    f.turn = 2;
     for (bool signed_packet : {false, true}) {
         if (signed_packet) f.signature.emplace();
-        f.body.assign(signed_packet ? 91 : 155, 0xff);
-        auto wire = mcgp::encode(f);
-        check(wire.size() == 165 && mcgp::decode(wire).body == f.body, "maximum frame");
-        f.body.push_back(0);
-        try { mcgp::encode(f); } catch (const std::invalid_argument&) { continue; }
-        throw std::runtime_error("accepted oversized body");
+        for (bool digest : {false, true}) {
+            f.ack_digest = digest ? std::optional<std::uint8_t>(0) : std::nullopt;
+            f.body.assign((signed_packet ? 91 : 155) - (digest ? 1 : 0), 0xff);
+            auto wire = mcgp::encode(f);
+            check(wire.size() == 165 && mcgp::decode(wire).body == f.body, "maximum frame");
+            f.body.push_back(0);
+            try { mcgp::encode(f); } catch (const std::invalid_argument&) { continue; }
+            throw std::runtime_error("accepted oversized body");
+        }
     }
     for (unsigned flags = 0; flags < 256; ++flags) {
-        mcgp::Bytes wire((flags & 32) ? 74 : 10, 0);
+        mcgp::Bytes wire(((flags & 32) ? 74 : 10) + ((flags & 16) ? 1 : 0), 0);
         wire[0] = static_cast<std::uint8_t>(flags);
         wire[1] = 16;
         wire[3] = 1;
-        const unsigned op = (flags >> 3) & 3;
+        wire[7] = 2;
+        const unsigned op = (flags >> 3) & 1;
         const bool requested = flags & 4;
         const bool valid = (flags >> 6) == 0 &&
             ((op == 0 && (requested || !(flags & 3))) || (op == 1 && !requested));
@@ -49,10 +54,11 @@ int main() try {
         }
         unsigned game, op, request, attempt;
         std::uint32_t match, turn;
-        std::string body, signature;
+        std::string body, signature, acknowledged_body;
+        int digest;
         check(mode == "valid", "unknown test command");
         check(bool(std::cin >> game >> match >> turn >> op >> request >>
-              attempt >> body >> signature), "malformed test input");
+              attempt >> body >> signature >> digest >> acknowledged_body), "malformed test input");
         mcgp::Frame expected;
         expected.game_id = static_cast<std::uint16_t>(game);
         expected.match_id = match;
@@ -61,6 +67,10 @@ int main() try {
         expected.ack_requested = request != 0;
         expected.attempt = static_cast<std::uint8_t>(attempt);
         expected.body = fixture::bytes(body);
+        if (digest >= 0) {
+            expected.ack_digest = static_cast<std::uint8_t>(digest);
+            check(mcgp::payload_digest(fixture::bytes(acknowledged_body)) == digest, "wrong ACK digest");
+        }
         if (key != "-") {
             expected.signature = fixture::fixed<64>(signature);
             check(mcgp::verify(fixture::fixed<32>(key), mcgp::signing_bytes(decoded),
@@ -70,7 +80,7 @@ int main() try {
         check(decoded.game_id == game && decoded.match_id == match && decoded.turn == turn &&
               decoded.operation == expected.operation && decoded.attempt == attempt &&
               decoded.ack_requested == expected.ack_requested && decoded.body == expected.body &&
-              decoded.signature == expected.signature, "decoded fields differ");
+              decoded.signature == expected.signature && decoded.ack_digest == expected.ack_digest, "decoded fields differ");
     }
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';
