@@ -19,7 +19,7 @@ All integers are unsigned and all multi-byte fields are little-endian. One frame
 | 3 | 4 | Match ID, non-zero |
 | 7 | 3 | Turn number |
 | 10 | variable | Game body, defined by the game and operation |
-| 10 + body length | 1 | ACK digest, present only when bit 4 is set |
+| 10 + body length | 4 | Little-endian CRC-32/ISO-HDLC ACK digest, present only when bit 4 is set |
 | End minus 64 | 64 | Ed25519 signature, present only when bit 5 is set |
 
 ### Flags byte
@@ -30,7 +30,7 @@ Read the binary masks from bit 7 on the left to bit 0 on the right. A `1` in a m
 | --- | --- | --- | --- | --- |
 | 7–6 | Wire version | `1100 0000` | `0xC0` | MUST be `00` for wire version 0 |
 | 5 | Signature | `0010 0000` | `0x20` | `0` = absent, `1` = final 64 bytes are the signature |
-| 4 | ACK digest | `0001 0000` | `0x10` | `0` = absent, `1` = one digest byte follows the game body, before any signature |
+| 4 | ACK digest | `0001 0000` | `0x10` | `0` = absent, `1` = four digest bytes follow the game body, before any signature |
 | 3 | Operation | `0000 1000` | `0x08` | `0` = TURN, `1` = standalone ACK |
 | 2 | ACK requested | `0000 0100` | `0x04` | `0` = no request, `1` = request confirmation of this TURN. MUST be `0` on ACK |
 | 1–0 | Attempt | `0000 0011` | `0x03` | `00` = initial send, `01` = first retry, `10` = second retry, `11` = third retry. An ACK echoes the received attempt |
@@ -42,9 +42,9 @@ A TURN with the request bit clear MUST have attempt zero. An ACK has an empty bo
 | Trailers in wire order | Minimum frame | Maximum game body |
 | --- | ---: | ---: |
 | None | 10 | 155 |
-| Digest | 11 | 154 |
+| Digest | 14 | 151 |
 | Signature | 74 | 91 |
-| Digest, signature | 75 | 90 |
+| Digest, signature | 78 | 87 |
 
 Discard unsupported versions or operations, malformed or oversized frames, unknown or unauthorised matches, and traffic for unsupported, reserved or unassigned games. Do not reply or change state. Game IDs `0x0000-0x000F` and `0xFFFF` MUST NOT carry game traffic. Experimental game formats require prior agreement. A generic codec can expose a structurally valid ID and leave dispatch to the game registry. [Game register](../GAME_REGISTER.md)
 
@@ -97,7 +97,9 @@ Use an explicit ACK only for a local pending action that requested confirmation 
 
 ### Optional ACK digest
 
-A responder MAY set bit 4 (`0x10`) to say which payload it accepted. Write one byte immediately after the reply’s game body, before the signature if present. Compute it as the sum of the **accepted TURN’s game body bytes** modulo 256. The empty body gives `00`. Exclude the accepted TURN’s header and both trailers, so a retry of the same action gives the same digest.
+A responder MAY set bit 4 (`0x10`) to say which payload it accepted. Compute CRC-32/ISO-HDLC over the **accepted TURN’s game body bytes**. Exclude its header, digest and signature, so the value stays the same on a retry. Write the result as four little-endian bytes immediately after the reply’s game body. If bit 5 (`0x20`) is also set, the signature MUST cover the header, the reply’s game body and all four digest bytes, in that order. Append the 64-byte signature last.
+
+CRC parameters are width 32, polynomial `0x04C11DB7`, initial value `0xFFFFFFFF`, reflected input and output, and final XOR `0xFFFFFFFF`. The empty body gives `00 00 00 00`. The nine ASCII bytes of `123456789` give `0xCBF43926`, encoded as `26 39 F4 CB`. [CRC-32/ISO-HDLC parameters](https://reveng.sourceforge.io/crc-catalogue/17plus.htm#crc.cat.crc-32-iso-hdlc)
 
 - For a standalone ACK numbered *n*, use the body of TURN *n*.
 - For a reply TURN numbered *n*, use the body of TURN *n − 1*. The game MUST permit this player’s move to acknowledge that preceding TURN. TURN 0 MUST have the digest flag clear.
@@ -121,11 +123,11 @@ For an experimental Game ID of `0xFF00`, the following TURN carries one opaque b
 0a 00 ff 78 56 34 12 03 02 01 03 c0   ACK, body 03 c0
 ```
 
-For example, if the accepted TURN’s game body was `ff 02`, its digest is `01`. These two replies to TURN 7 show how to split the game body from the digest.
+For example, if the accepted TURN’s game body was `ff 02`, its CRC is `0x3CF38EA1`. These two replies to TURN 7 show how to split the game body from the digest.
 
 ```text
-18 00 ff 78 56 34 12 07 00 00 | 03 c0 | 01   ACK 7 with a game-defined body
-14 00 ff 78 56 34 12 08 00 00 | aa bb | 01   TURN 8 acknowledges TURN 7 and requests an ACK
+18 00 ff 78 56 34 12 07 00 00 | 03 c0 | a1 8e f3 3c   ACK 7 with a game-defined body
+14 00 ff 78 56 34 12 08 00 00 | aa bb | a1 8e f3 3c   TURN 8 acknowledges TURN 7 and requests an ACK
 ```
 
 To sign either reply, set bit 5, sign the bytes through the digest and append the 64-byte result. [Wire vectors](test-vectors.json) · [Python implementation](python/README.md) · [C++ implementation](cpp/README.md)

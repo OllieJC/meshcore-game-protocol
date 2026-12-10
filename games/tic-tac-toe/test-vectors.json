@@ -191,7 +191,7 @@
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "1810007856341200000000"
+      "frame_hex": "1810007856341200000000000000"
     },
     {
       "name": "O ACKs centre with digest (unsigned)",
@@ -203,11 +203,11 @@
       "attempt": 0,
       "body_hex": "",
       "acknowledged_body_hex": "04",
-      "ack_digest": 4,
+      "ack_digest": 3580832660,
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "1810007856341201000004"
+      "frame_hex": "18100078563412010000942b6fd5"
     },
     {
       "name": "O plays top-left and includes the centre digest (unsigned)",
@@ -219,11 +219,11 @@
       "attempt": 0,
       "body_hex": "00",
       "acknowledged_body_hex": "04",
-      "ack_digest": 4,
+      "ack_digest": 3580832660,
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "141000785634120200000004"
+      "frame_hex": "1410007856341202000000942b6fd5"
     },
     {
       "name": "X ACKs top-left with digest (unsigned)",
@@ -235,11 +235,11 @@
       "attempt": 0,
       "body_hex": "",
       "acknowledged_body_hex": "00",
-      "ack_digest": 0,
+      "ack_digest": 3523407757,
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "1810007856341202000000"
+      "frame_hex": "181000785634120200008def02d2"
     },
     {
       "name": "O ACKs setup with digest (signed)",
@@ -253,9 +253,9 @@
       "acknowledged_body_hex": "",
       "ack_digest": 0,
       "signer": "O",
-      "signing_bytes_hex": "3810007856341200000000",
-      "signature_hex": "ffadf271f35cabd711af0d70deefaf896ca8affccc45fe6a404a005d60c30781791df9fa0c01cb32e05adc2d015550d4f74abb56712f2120650918b292a8d10f",
-      "frame_hex": "3810007856341200000000ffadf271f35cabd711af0d70deefaf896ca8affccc45fe6a404a005d60c30781791df9fa0c01cb32e05adc2d015550d4f74abb56712f2120650918b292a8d10f"
+      "signing_bytes_hex": "3810007856341200000000000000",
+      "signature_hex": "146478c9f3ad2ac1df129a31d3a84a58808b133a889206613f6a14f23ec38a43ae1d0258b90a9f408d5989a1c6b59c32db9c360b660b3433603a42a35d69d30c",
+      "frame_hex": "3810007856341200000000000000146478c9f3ad2ac1df129a31d3a84a58808b133a889206613f6a14f23ec38a43ae1d0258b90a9f408d5989a1c6b59c32db9c360b660b3433603a42a35d69d30c"
     },
     {
       "name": "O ACKs centre with digest (signed)",
@@ -267,11 +267,11 @@
       "attempt": 0,
       "body_hex": "",
       "acknowledged_body_hex": "04",
-      "ack_digest": 4,
+      "ack_digest": 3580832660,
       "signer": "O",
-      "signing_bytes_hex": "3810007856341201000004",
-      "signature_hex": "57761d3f02938e1f4c1deda6667e36c585d93b427c53a53322640026e8f861dd5d3385349411b6e88d4ba5bb023684529ec045b0d8b5a2e0dc13cee80e30d502",
-      "frame_hex": "381000785634120100000457761d3f02938e1f4c1deda6667e36c585d93b427c53a53322640026e8f861dd5d3385349411b6e88d4ba5bb023684529ec045b0d8b5a2e0dc13cee80e30d502"
+      "signing_bytes_hex": "38100078563412010000942b6fd5",
+      "signature_hex": "1aba788203e8776dae7240e084dba224076ac2ce35167edac41588b0ba48d20625d6626664b0f28e64453fdca004fc61fd14b434e709c0ada1381f830bc17f0a",
+      "frame_hex": "38100078563412010000942b6fd51aba788203e8776dae7240e084dba224076ac2ce35167edac41588b0ba48d20625d6626664b0f28e64453fdca004fc61fd14b434e709c0ada1381f830bc17f0a"
     },
     {
       "name": "O plays top-left and includes the centre digest (signed)",
@@ -283,11 +283,11 @@
       "attempt": 0,
       "body_hex": "00",
       "acknowledged_body_hex": "04",
-      "ack_digest": 4,
+      "ack_digest": 3580832660,
       "signer": "O",
-      "signing_bytes_hex": "341000785634120200000004",
-      "signature_hex": "6f7fda748f27f3709904883f4d8b5351a8ae258488fa1425e80d5a3968ee4b6c8d5d0f4d9e271b747a5f3857ae0a2083f96bc20e65bad0a17dc73ff4b5a0710d",
-      "frame_hex": "3410007856341202000000046f7fda748f27f3709904883f4d8b5351a8ae258488fa1425e80d5a3968ee4b6c8d5d0f4d9e271b747a5f3857ae0a2083f96bc20e65bad0a17dc73ff4b5a0710d"
+      "signing_bytes_hex": "3410007856341202000000942b6fd5",
+      "signature_hex": "3066d58a7e490a97cfd5db1122a9b8cfcf0ed9a6cd8804f9d632d016ce6babb987539a3f03d5552b8f83369fa14f3f30c50f8dc8e531b8201c30e1d153c7af03",
+      "frame_hex": "3410007856341202000000942b6fd53066d58a7e490a97cfd5db1122a9b8cfcf0ed9a6cd8804f9d632d016ce6babb987539a3f03d5552b8f83369fa14f3f30c50f8dc8e531b8201c30e1d153c7af03"
     },
     {
       "name": "X ACKs top-left with digest (signed)",
@@ -299,11 +299,11 @@
       "attempt": 0,
       "body_hex": "",
       "acknowledged_body_hex": "00",
-      "ack_digest": 0,
+      "ack_digest": 3523407757,
       "signer": "X",
-      "signing_bytes_hex": "3810007856341202000000",
-      "signature_hex": "f3a3d625b4d79cc265f856f239d611819467a13784a9cdbeafd22af6bc95545f10e27073d36aa1efdab6a715fd672b1b7f114956f81910674ee0c40213237b0f",
-      "frame_hex": "3810007856341202000000f3a3d625b4d79cc265f856f239d611819467a13784a9cdbeafd22af6bc95545f10e27073d36aa1efdab6a715fd672b1b7f114956f81910674ee0c40213237b0f"
+      "signing_bytes_hex": "381000785634120200008def02d2",
+      "signature_hex": "108f51ab05b4029c8796723d264a96af90590600bdbe1ba0e76a831d16fc9b4187b23c87fdb27b5e513ad06c0e3d8b32e0b28e945bcd72f86a24eef127486a03",
+      "frame_hex": "381000785634120200008def02d2108f51ab05b4029c8796723d264a96af90590600bdbe1ba0e76a831d16fc9b4187b23c87fdb27b5e513ad06c0e3d8b32e0b28e945bcd72f86a24eef127486a03"
     }
   ],
   "matches": [

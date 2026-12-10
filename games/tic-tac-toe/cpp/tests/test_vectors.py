@@ -133,7 +133,7 @@ class GameTests(unittest.TestCase):
                 self.assertEqual(ack.encode().hex(), rows["X ACKs top-left with digest"])
                 next_move = x.play(3)
                 for frame in (ack, next_move):
-                    bad = replace(frame, ack_digest=4)
+                    bad = replace(frame, ack_digest=frame.ack_digest ^ 0x01000000)
                     if signed:
                         bad = bad.sign(private.sign)
                     self.assertEqual(send(bad), "ignored")

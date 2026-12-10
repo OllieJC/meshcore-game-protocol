@@ -25,7 +25,7 @@ Players MAY sign their TURNs and ACKs. A match MAY require both players to sign.
 | TURN | 1-9 | 1 | Unsigned cell index 0-8. X on odd turns and O on even turns |
 | ACK | 0-9 | 0 | Acceptance of the indicated turn and attempt |
 
-A move is 11 bytes and an ACK is 10 bytes before optional trailers. The ACK digest adds one byte and signing adds 64.
+A move is 11 bytes and an ACK is 10 bytes before optional trailers. The ACK digest adds four bytes and signing adds 64.
 
 Any other body length, out-of-range byte or turn outside the applicable range is invalid. No leading, trailing or reserved game bytes are defined.
 
@@ -47,7 +47,7 @@ Only O can acknowledge setup. If TURN 0 requests confirmation, X MUST wait for O
 
 For moves 1-8, the opposite player's immediately following legal, accepted move implicitly confirms the preceding move. It is a normal TURN. Its own ACK request bit can be set or clear. When ready to play, that player MAY answer a requested move with their next TURN alone. The reference client allows three minutes from acceptance for this move. Each client can choose its own timing. If the player has yet to move, the device sends a separate ACK automatically. A player MAY acknowledge sooner and play later. Only the other player may send that separate ACK, at most once per received attempt. A signed ACK uses that other player’s key and covers its header and any digest. An explicit ACK is the only confirmation possible for a winning or drawing move. Spectators MUST remain silent.
 
-An ACK MAY include the common ACK digest (`0x10`). For setup the value is `00`. For a move it is the accepted cell number. A reply TURN from 2 through 9 MAY include the cell played on the preceding TURN. Both TURN 0 and TURN 1 MUST leave the digest flag clear because X sends both. Players and spectators check a digest on a reply move against their own recorded preceding move before updating the board. A mismatch invalidates the whole packet.
+An ACK MAY include the common ACK digest (`0x10`). For setup the empty payload gives `00 00 00 00`. For a move, compute CRC-32/ISO-HDLC over the single cell byte. Cell `04` gives `94 2b 6f d5` on the wire. A reply TURN from 2 through 9 MAY include this checksum for the preceding move. Both TURN 0 and TURN 1 MUST leave the digest flag clear because X sends both. Players and spectators check a digest on a reply move against their own recorded preceding move before updating the board. A mismatch invalidates the whole packet.
 
 For example, X plays turn 1. O plays turn 2, confirming turn 1. X plays turn 3, confirming turn 2. O sends ACK 3 now and plays turn 4 later. [Five datagrams on the wire](../../docs/reliability.md)
 
@@ -71,10 +71,10 @@ Match ID `0x12345678`. All bytes below are MCGP frames before MeshCore overhead.
 | X retries centre (unsigned) | `0510007856341201000004` |
 | O ACKs the retry (unsigned) | `09100078563412010000` |
 | O plays top-left and implicitly ACKs centre (unsigned) | `0010007856341202000000` |
-| O ACKs setup with digest (unsigned) | `1810007856341200000000` |
-| O ACKs centre with digest (unsigned) | `1810007856341201000004` |
-| O plays top-left and includes the centre digest (unsigned) | `141000785634120200000004` |
-| X ACKs top-left with digest (unsigned) | `1810007856341202000000` |
+| O ACKs setup with digest (unsigned) | `1810007856341200000000000000` |
+| O ACKs centre with digest (unsigned) | `18100078563412010000942b6fd5` |
+| O plays top-left and includes the centre digest (unsigned) | `1410007856341202000000942b6fd5` |
+| X ACKs top-left with digest (unsigned) | `181000785634120200008def02d2` |
 
 To sign the centre move, set the first byte to `24` and sign those 11 bytes. The resulting complete frame is
 

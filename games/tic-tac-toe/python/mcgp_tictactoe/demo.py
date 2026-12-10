@@ -37,7 +37,7 @@ def scripted(sign: tuple[str, ...] = (), ack_digest: bool = False) -> None:
         frame = Frame.decode(datagram.payload)
         if receiver == "S":
             auth = "signed" if frame.signature else "unsigned"
-            digest = f", ACK digest {frame.ack_digest:02x}" if frame.ack_digest is not None else ""
+            digest = f", ACK digest 0x{frame.ack_digest:08x}" if frame.ack_digest is not None else ""
             print(f"  {network.now / 60:4.0f} min  {datagram.sender} sends {frame.operation.name} "
                   f"{frame.turn} (attempt {frame.attempt}, {auth}{digest}, {len(datagram.payload)} bytes)")
         if frame.operation == Operation.TURN and frame.turn == 1 and receiver == "O":
@@ -128,7 +128,7 @@ def main() -> None:
     parser.add_argument("--interactive", action="store_true", help="play from a shared terminal")
     parser.add_argument("--sign", choices=("X", "O"), nargs="+", default=(),
                         help="simulate signatures for these players, e.g. --sign O or --sign X O")
-    parser.add_argument("--ack-digest", action="store_true", help="include a one-byte checksum in replies")
+    parser.add_argument("--ack-digest", action="store_true", help="include a four-byte CRC-32/ISO-HDLC in replies")
     args = parser.parse_args()
     try:
         (interactive if args.interactive else scripted)(tuple(args.sign), args.ack_digest)

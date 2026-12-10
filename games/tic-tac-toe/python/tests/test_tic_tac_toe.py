@@ -63,9 +63,9 @@ class MatchTests(unittest.TestCase):
         self.s.receive(move)
         o.receive(move, now=0)
         ack = o.ack_due(180)
-        self.assertEqual((ack.turn, ack.ack_digest), (1, 4))
+        self.assertEqual((ack.turn, ack.ack_digest), (1, 0xD56F2B94))
         reply = o.play(0)
-        self.assertEqual((reply.turn, reply.body.hex(), reply.ack_digest), (2, "00", 4))
+        self.assertEqual((reply.turn, reply.body.hex(), reply.ack_digest), (2, "00", 0xD56F2B94))
         for bad in (seal(replace(ack, ack_digest=0), "O"),
                     seal(replace(reply, ack_digest=0), "O")):
             with self.assertRaises(ProtocolError):
@@ -89,7 +89,7 @@ class MatchTests(unittest.TestCase):
             reply = o.play(0, now=0)
             restored = make_match(MID, "O", path=path)
             retry = restored.retry_due(360)
-            self.assertEqual((retry.ack_digest, retry.attempt), (4, 1))
+            self.assertEqual((retry.ack_digest, retry.attempt), (0xD56F2B94, 1))
             self.assertNotEqual(retry.signature, reply.signature)
             self.x.receive(retry)
             obj = json.loads(path.read_bytes())

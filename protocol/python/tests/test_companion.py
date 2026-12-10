@@ -69,6 +69,20 @@ class CompanionTests(unittest.TestCase):
         ])
         PRIVATE_KEYS["A"].public_key().verify(signature, message)
 
+    def test_signed_maximum_reply_passes_all_four_crc_bytes_to_radio(self):
+        body = bytes(range(87))
+        reply = Frame(0xFF00, 1, 2, body, ack_requested=True, ack_digest=0xD56F2B94)
+        message = bytes.fromhex("3400ff01000000020000") + body + bytes.fromhex("942b6fd5")
+        signature = PRIVATE_KEYS["A"].sign(message)
+        stream = Stream(SELF_INFO, channel_info(1), bytes.fromhex("130000200000"),
+                        bytes(1), bytes([0x14]) + signature)
+        radio = UsbCompanion(stream, 1)
+        radio.start()
+        signed = reply.sign(radio.sign)
+        self.assertEqual(stream.outgoing[-2], host_frame(b"<", bytes([0x22]) + message))
+        self.assertEqual(signed.encode(), message + signature)
+        self.assertEqual(len(signed.encode()), 165)
+
     def test_companion_signing_limits_and_response_sizes(self):
         message = bytes(101)  # 165-byte frame with a 64-byte trailer
         start = b"\x13\x00\x00\x20\x00\x00"

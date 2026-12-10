@@ -148,7 +148,7 @@
       "frame_hex": "0a00ff7856341203020103c0"
     },
     {
-      "name": "ACK with game body and wrapping digest (unsigned)",
+      "name": "ACK with game body and CRC-32 digest (unsigned)",
       "game_id": 65280,
       "match_id": 305419896,
       "turn": 7,
@@ -157,11 +157,11 @@
       "attempt": 0,
       "body_hex": "03c0",
       "acknowledged_body_hex": "ff02",
-      "ack_digest": 1,
+      "ack_digest": 1022594721,
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "1800ff7856341207000003c001"
+      "frame_hex": "1800ff7856341207000003c0a18ef33c"
     },
     {
       "name": "reply TURN with digest of previous action (unsigned)",
@@ -173,11 +173,11 @@
       "attempt": 0,
       "body_hex": "aabb",
       "acknowledged_body_hex": "ff02",
-      "ack_digest": 1,
+      "ack_digest": 1022594721,
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "1400ff78563412080000aabb01"
+      "frame_hex": "1400ff78563412080000aabba18ef33c"
     },
     {
       "name": "ACK for empty setup with zero digest (unsigned)",
@@ -193,10 +193,10 @@
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "1800ff7856341200000000"
+      "frame_hex": "1800ff7856341200000000000000"
     },
     {
-      "name": "ACK with game body and wrapping digest (signed)",
+      "name": "ACK with game body and CRC-32 digest (signed)",
       "game_id": 65280,
       "match_id": 305419896,
       "turn": 7,
@@ -205,11 +205,11 @@
       "attempt": 0,
       "body_hex": "03c0",
       "acknowledged_body_hex": "ff02",
-      "ack_digest": 1,
+      "ack_digest": 1022594721,
       "signer": "B",
-      "signing_bytes_hex": "3800ff7856341207000003c001",
-      "signature_hex": "0fa7877c4eacaca4e35984e8039cd44a327a81501ce66a00c20ab614cdf5623d321d14caa9b61f44ea478058af142eb009d4b99a0685618386fa4e6f7870d50e",
-      "frame_hex": "3800ff7856341207000003c0010fa7877c4eacaca4e35984e8039cd44a327a81501ce66a00c20ab614cdf5623d321d14caa9b61f44ea478058af142eb009d4b99a0685618386fa4e6f7870d50e"
+      "signing_bytes_hex": "3800ff7856341207000003c0a18ef33c",
+      "signature_hex": "30163404f6577410c536db05df18f86a09b96335f031490b6160cda3ff96b28fa63b542916b0aa56b4410f260320499fbd0d27e7465000d55669f79ac701b207",
+      "frame_hex": "3800ff7856341207000003c0a18ef33c30163404f6577410c536db05df18f86a09b96335f031490b6160cda3ff96b28fa63b542916b0aa56b4410f260320499fbd0d27e7465000d55669f79ac701b207"
     },
     {
       "name": "reply TURN with digest of previous action (signed)",
@@ -221,11 +221,11 @@
       "attempt": 0,
       "body_hex": "aabb",
       "acknowledged_body_hex": "ff02",
-      "ack_digest": 1,
+      "ack_digest": 1022594721,
       "signer": "B",
-      "signing_bytes_hex": "3400ff78563412080000aabb01",
-      "signature_hex": "4744408ec57a499a6ff7169b249926d7ae9753e0629e4752359896ed4f37faec6d540cae9fe153ef1b94483f97c7eeafe9e035999c0559726c7b6ca4beb1c40c",
-      "frame_hex": "3400ff78563412080000aabb014744408ec57a499a6ff7169b249926d7ae9753e0629e4752359896ed4f37faec6d540cae9fe153ef1b94483f97c7eeafe9e035999c0559726c7b6ca4beb1c40c"
+      "signing_bytes_hex": "3400ff78563412080000aabba18ef33c",
+      "signature_hex": "9f84d4326d2c2b4ff00199e7850cfa86bac055f00c12e7367279e97aa3137a6f97b06e03be07456fa1471f35e40a092a5fdeb87296db68c7ff5d73aa444f5e0c",
+      "frame_hex": "3400ff78563412080000aabba18ef33c9f84d4326d2c2b4ff00199e7850cfa86bac055f00c12e7367279e97aa3137a6f97b06e03be07456fa1471f35e40a092a5fdeb87296db68c7ff5d73aa444f5e0c"
     },
     {
       "name": "ACK for empty setup with zero digest (signed)",
@@ -239,9 +239,25 @@
       "acknowledged_body_hex": "",
       "ack_digest": 0,
       "signer": "B",
-      "signing_bytes_hex": "3800ff7856341200000000",
-      "signature_hex": "4206d1eed1d2bbc9448f3c7a8a3b3a142304c90838ddacbaa36e0636f198bab15da93ebfff62082335a8c0dcf92bc012a01cd0c3cdb0f40d811ea5d07e076900",
-      "frame_hex": "3800ff78563412000000004206d1eed1d2bbc9448f3c7a8a3b3a142304c90838ddacbaa36e0636f198bab15da93ebfff62082335a8c0dcf92bc012a01cd0c3cdb0f40d811ea5d07e076900"
+      "signing_bytes_hex": "3800ff7856341200000000000000",
+      "signature_hex": "c6a88d728b7e8438e7a5165f6e7c813a22242ba7e0f279e0258d0ff38be0338306ba925420ab9d08cac1e62978d26a68a6a30a4e56d004927a99f89e98023f08",
+      "frame_hex": "3800ff7856341200000000000000c6a88d728b7e8438e7a5165f6e7c813a22242ba7e0f279e0258d0ff38be0338306ba925420ab9d08cac1e62978d26a68a6a30a4e56d004927a99f89e98023f08"
+    },
+    {
+      "name": "ACK for the CRC-32/ISO-HDLC check string",
+      "game_id": 65280,
+      "match_id": 305419896,
+      "turn": 7,
+      "operation": 1,
+      "ack_requested": false,
+      "attempt": 0,
+      "body_hex": "",
+      "acknowledged_body_hex": "313233343536373839",
+      "ack_digest": 3421780262,
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "1800ff785634120700002639f4cb"
     }
   ],
   "invalid": [
@@ -254,7 +270,7 @@
       "frame_hex": "601000010000000000001d77a26f8cf2093ac80bcd5d749ed310e781aaf0bb915f0515f762e430214ae1f62a48a36caf7424b3d76b29569db3eefa8a3e9fe4804a0d9db62a26d4b8f909"
     },
     {
-      "name": "signed ACK missing digest byte",
+      "name": "signed ACK missing digest",
       "frame_hex": "3800ff7856341201000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
     },
     {
@@ -278,12 +294,36 @@
       "frame_hex": "201000000000000000001d77a26f8cf2093ac80bcd5d749ed310e781aaf0bb915f0515f762e430214ae1f62a48a36caf7424b3d76b29569db3eefa8a3e9fe4804a0d9db62a26d4b8f909"
     },
     {
-      "name": "unsigned ACK missing digest byte",
+      "name": "unsigned ACK missing digest",
       "frame_hex": "1800ff78563412010000"
     },
     {
       "name": "initial TURN cannot carry an ACK digest",
-      "frame_hex": "1000ff7856341200000000"
+      "frame_hex": "1000ff7856341200000000000000"
+    },
+    {
+      "name": "unsigned ACK with 1 of 4 digest bytes",
+      "frame_hex": "1800ff78563412070000aa"
+    },
+    {
+      "name": "unsigned ACK with 2 of 4 digest bytes",
+      "frame_hex": "1800ff78563412070000aaaa"
+    },
+    {
+      "name": "unsigned ACK with 3 of 4 digest bytes",
+      "frame_hex": "1800ff78563412070000aaaaaa"
+    },
+    {
+      "name": "signed ACK with 1 of 4 digest bytes",
+      "frame_hex": "3800ff78563412070000aa00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "name": "signed ACK with 2 of 4 digest bytes",
+      "frame_hex": "3800ff78563412070000aaaa00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "name": "signed ACK with 3 of 4 digest bytes",
+      "frame_hex": "3800ff78563412070000aaaaaa00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
     }
   ],
   "invalid_signatures": [
@@ -298,8 +338,43 @@
       "expected_signer": "A"
     },
     {
-      "name": "digest altered after signing",
-      "frame_hex": "3800ff78563412000000014206d1eed1d2bbc9448f3c7a8a3b3a142304c90838ddacbaa36e0636f198bab15da93ebfff62082335a8c0dcf92bc012a01cd0c3cdb0f40d811ea5d07e076900",
+      "name": "ACK digest byte 0 altered after signing",
+      "frame_hex": "3800ff7856341207000003c0a08ef33c30163404f6577410c536db05df18f86a09b96335f031490b6160cda3ff96b28fa63b542916b0aa56b4410f260320499fbd0d27e7465000d55669f79ac701b207",
+      "expected_signer": "B"
+    },
+    {
+      "name": "ACK digest byte 1 altered after signing",
+      "frame_hex": "3800ff7856341207000003c0a18ff33c30163404f6577410c536db05df18f86a09b96335f031490b6160cda3ff96b28fa63b542916b0aa56b4410f260320499fbd0d27e7465000d55669f79ac701b207",
+      "expected_signer": "B"
+    },
+    {
+      "name": "ACK digest byte 2 altered after signing",
+      "frame_hex": "3800ff7856341207000003c0a18ef23c30163404f6577410c536db05df18f86a09b96335f031490b6160cda3ff96b28fa63b542916b0aa56b4410f260320499fbd0d27e7465000d55669f79ac701b207",
+      "expected_signer": "B"
+    },
+    {
+      "name": "ACK digest byte 3 altered after signing",
+      "frame_hex": "3800ff7856341207000003c0a18ef33d30163404f6577410c536db05df18f86a09b96335f031490b6160cda3ff96b28fa63b542916b0aa56b4410f260320499fbd0d27e7465000d55669f79ac701b207",
+      "expected_signer": "B"
+    },
+    {
+      "name": "TURN digest byte 0 altered after signing",
+      "frame_hex": "3400ff78563412080000aabba08ef33c9f84d4326d2c2b4ff00199e7850cfa86bac055f00c12e7367279e97aa3137a6f97b06e03be07456fa1471f35e40a092a5fdeb87296db68c7ff5d73aa444f5e0c",
+      "expected_signer": "B"
+    },
+    {
+      "name": "TURN digest byte 1 altered after signing",
+      "frame_hex": "3400ff78563412080000aabba18ff33c9f84d4326d2c2b4ff00199e7850cfa86bac055f00c12e7367279e97aa3137a6f97b06e03be07456fa1471f35e40a092a5fdeb87296db68c7ff5d73aa444f5e0c",
+      "expected_signer": "B"
+    },
+    {
+      "name": "TURN digest byte 2 altered after signing",
+      "frame_hex": "3400ff78563412080000aabba18ef23c9f84d4326d2c2b4ff00199e7850cfa86bac055f00c12e7367279e97aa3137a6f97b06e03be07456fa1471f35e40a092a5fdeb87296db68c7ff5d73aa444f5e0c",
+      "expected_signer": "B"
+    },
+    {
+      "name": "TURN digest byte 3 altered after signing",
+      "frame_hex": "3400ff78563412080000aabba18ef33d9f84d4326d2c2b4ff00199e7850cfa86bac055f00c12e7367279e97aa3137a6f97b06e03be07456fa1471f35e40a092a5fdeb87296db68c7ff5d73aa444f5e0c",
       "expected_signer": "B"
     }
   ]

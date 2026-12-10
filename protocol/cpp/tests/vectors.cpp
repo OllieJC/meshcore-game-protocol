@@ -10,8 +10,8 @@ void check_limits() {
     for (bool signed_packet : {false, true}) {
         if (signed_packet) f.signature.emplace();
         for (bool digest : {false, true}) {
-            f.ack_digest = digest ? std::optional<std::uint8_t>(0) : std::nullopt;
-            f.body.assign((signed_packet ? 91 : 155) - (digest ? 1 : 0), 0xff);
+            f.ack_digest = digest ? std::optional<std::uint32_t>(0xffffffffu) : std::nullopt;
+            f.body.assign((signed_packet ? 91 : 155) - (digest ? 4 : 0), 0xff);
             auto wire = mcgp::encode(f);
             check(wire.size() == 165 && mcgp::decode(wire).body == f.body, "maximum frame");
             f.body.push_back(0);
@@ -20,7 +20,7 @@ void check_limits() {
         }
     }
     for (unsigned flags = 0; flags < 256; ++flags) {
-        mcgp::Bytes wire(((flags & 32) ? 74 : 10) + ((flags & 16) ? 1 : 0), 0);
+        mcgp::Bytes wire(((flags & 32) ? 74 : 10) + ((flags & 16) ? 4 : 0), 0);
         wire[0] = static_cast<std::uint8_t>(flags);
         wire[1] = 16;
         wire[3] = 1;
@@ -55,7 +55,7 @@ int main() try {
         unsigned game, op, request, attempt;
         std::uint32_t match, turn;
         std::string body, signature, acknowledged_body;
-        int digest;
+        std::int64_t digest;
         check(mode == "valid", "unknown test command");
         check(bool(std::cin >> game >> match >> turn >> op >> request >>
               attempt >> body >> signature >> digest >> acknowledged_body), "malformed test input");
@@ -68,7 +68,7 @@ int main() try {
         expected.attempt = static_cast<std::uint8_t>(attempt);
         expected.body = fixture::bytes(body);
         if (digest >= 0) {
-            expected.ack_digest = static_cast<std::uint8_t>(digest);
+            expected.ack_digest = static_cast<std::uint32_t>(digest);
             check(mcgp::payload_digest(fixture::bytes(acknowledged_body)) == digest, "wrong ACK digest");
         }
         if (key != "-") {

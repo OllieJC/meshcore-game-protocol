@@ -5,10 +5,10 @@ MCGP is an open wire protocol for asynchronous turn-based games over MeshCore. I
 ## Protocol
 
 ```text
-[ flags: 1 ][ game ID: 2 ][ match ID: 4 ][ turn: 3 ][ game body ][ optional ACK digest: 1 ][ optional signature: 64 ]
+[ flags: 1 ][ game ID: 2 ][ match ID: 4 ][ turn: 3 ][ game body ][ optional ACK digest: 4 ][ optional signature: 64 ]
 ```
 
-The common header is 10 bytes. Multi-byte integers are little-endian. TURN carries a game-defined action. ACK confirms acceptance, and a game can let a subsequent TURN acknowledge the previous one. Set `0x10` to include a one-byte checksum of the move being acknowledged. To sign, set `0x20`, sign the header, game body and any digest with the sender's MeshCore key, then append the 64-byte signature. [Wire specification](protocol/README.md) · [Test vectors](protocol/test-vectors.json) · [Reliability](docs/reliability.md) · [Security](docs/security.md)
+The common header is 10 bytes. Multi-byte integers are little-endian. TURN carries a game-defined action. ACK confirms acceptance, and a game can let a subsequent TURN acknowledge the previous one. Set `0x10` to include CRC-32/ISO-HDLC of the acknowledged TURN’s game payload, encoded in four little-endian bytes. To sign, set `0x20`, sign the header, game body and any digest with the sender's MeshCore key, then append the 64-byte signature. [Wire specification](protocol/README.md) · [Test vectors](protocol/test-vectors.json) · [Reliability](docs/reliability.md) · [Security](docs/security.md)
 
 | Implementation | Use |
 | --- | --- |

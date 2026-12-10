@@ -31,7 +31,7 @@ def main() -> None:
     parser.add_argument("--channel-index", required=True, type=int, help="configured test channel slot")
     parser.add_argument("--x-key", type=contact_key, help="verified X radio public key in hex")
     parser.add_argument("--o-key", type=contact_key, help="verified O radio public key in hex")
-    parser.add_argument("--ack-digest", action="store_true", help="include a one-byte checksum in replies")
+    parser.add_argument("--ack-digest", action="store_true", help="include a four-byte CRC-32/ISO-HDLC in replies")
     parser.add_argument("--sign", action="store_true", help="sign this player's TURNs and ACKs")
     parser.add_argument("--require-signatures", action="store_true",
                         help="require both players to sign every TURN and ACK")

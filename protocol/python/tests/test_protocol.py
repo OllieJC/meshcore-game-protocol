@@ -69,7 +69,7 @@ class CodecTests(unittest.TestCase):
         for flags in range(256):
             with self.subTest(flags=flags):
                 raw = bytes([flags]) + base[1:]
-                raw += bytes(1 if flags & ACK_DIGEST else 0) + bytes(64 if flags & SIGNED else 0)
+                raw += bytes(4 if flags & ACK_DIGEST else 0) + bytes(64 if flags & SIGNED else 0)
                 if flags in valid:
                     frame = Frame.decode(raw)
                     self.assertEqual(frame.operation, (flags >> 3) & 1)
@@ -120,22 +120,22 @@ class CodecTests(unittest.TestCase):
 
     def test_digest_budget_and_retries(self):
         for sig in (b"", bytes(64)):
-            limit = MAX_BODY - len(sig) - 1
-            frame = Frame(0xff00, MID, 2, bytes(limit), signature=sig, ack_digest=0)
+            limit = 87 if sig else 151
+            frame = Frame(0xff00, MID, 2, bytes(limit), signature=sig, ack_digest=0xFFFFFFFF)
             self.assertEqual(len(frame.encode()), MAX_FRAME)
             self.assertEqual(Frame.decode(frame.encode()), frame)
             with self.assertRaises(ProtocolError):
                 Frame(0xff00, MID, 2, bytes(limit + 1), signature=sig, ack_digest=255)
         with self.assertRaises(ProtocolError):
-            Frame(0xff00, MID, 2, bytes(MAX_SIGNED_BODY), ack_digest=0).signing_bytes()
-        for digest in (True, -1, 256, b"x"):
+            Frame(0xff00, MID, 2, bytes(88), ack_digest=0).signing_bytes()
+        for digest in (True, -1, 0x100000000, b"x"):
             with self.assertRaises(ProtocolError):
                 Frame(0xff00, MID, 1, ack_digest=digest)
         turn = seal(Frame(0xff00, MID, 2, bytes.fromhex("ff02"), ack_requested=True, ack_digest=255), "A")
         retry = turn.retry(1, PRIVATE_KEYS["A"].sign)
         self.assertEqual(retry.ack_digest, 255)
         self.assertNotEqual(turn.signature, retry.signature)
-        self.assertEqual(retry.ack(b"game data", include_digest=True).ack_digest, 1)
+        self.assertEqual(retry.ack(b"game data", include_digest=True).ack_digest, 0x3CF38EA1)
         self.assertIsNone(retry.ack().ack_digest)
         with self.assertRaises(ProtocolError):
             retry.ack(include_digest="no")

@@ -19,6 +19,7 @@ constexpr std::size_t header_size = 10;
 constexpr std::size_t max_frame_size = 165;
 constexpr std::uint8_t signed_bit = 0x20;
 constexpr std::uint8_t ack_digest_bit = 0x10;
+constexpr std::size_t ack_digest_size = 4;
 enum class Operation : std::uint8_t { turn = 0, ack = 1 };
 
 struct Frame {
@@ -30,13 +31,18 @@ struct Frame {
     bool ack_requested = false;
     std::uint8_t attempt = 0;
     std::optional<Signature> signature;
-    std::optional<std::uint8_t> ack_digest;
+    std::optional<std::uint32_t> ack_digest;
 };
 
-inline std::uint8_t payload_digest(const Bytes& body) {
-    std::uint8_t sum = 0;
-    for (auto byte : body) sum = static_cast<std::uint8_t>(sum + byte);
-    return sum;
+inline std::uint32_t payload_digest(const Bytes& body) {
+    // CRC-32/ISO-HDLC, using the reflected polynomial for least-significant-bit first input.
+    std::uint32_t crc = 0xffffffffu;
+    for (auto byte : body) {
+        crc ^= byte;
+        for (unsigned bit = 0; bit < 8; ++bit)
+            crc = (crc & 1u) ? (crc >> 1) ^ 0xedb88320u : crc >> 1;
+    }
+    return crc ^ 0xffffffffu;
 }
 
 inline void validate(const Frame& f, bool signed_packet) {
@@ -49,7 +55,7 @@ inline void validate(const Frame& f, bool signed_packet) {
         throw std::invalid_argument("invalid acknowledgement or attempt flags");
     if (f.ack_digest && f.operation == Operation::turn && f.turn == 0)
         throw std::invalid_argument("initial TURN cannot acknowledge a previous TURN");
-    const auto trailers = (signed_packet ? Signature{}.size() : 0) + (f.ack_digest ? 1 : 0);
+    const auto trailers = (signed_packet ? Signature{}.size() : 0) + (f.ack_digest ? ack_digest_size : 0);
     if (f.body.size() > max_frame_size - header_size - trailers)
         throw std::invalid_argument("game body too large");
 }
@@ -60,7 +66,7 @@ inline void append_le(Bytes& out, std::uint32_t value, unsigned width) {
         out.push_back(static_cast<std::uint8_t>(value >> (i * 8)));
 }
 
-inline std::uint32_t read_le(const Bytes& in, unsigned offset, unsigned width) {
+inline std::uint32_t read_le(const Bytes& in, std::size_t offset, unsigned width) {
     std::uint32_t value = 0;
     for (unsigned i = 0; i < width; ++i)
         value |= std::uint32_t(in[offset + i]) << (i * 8);
@@ -77,7 +83,7 @@ inline Bytes message(const Frame& f, bool signed_packet) {
     append_le(out, f.match_id, 4);
     append_le(out, f.turn, 3);
     out.insert(out.end(), f.body.begin(), f.body.end());
-    if (f.ack_digest) out.push_back(*f.ack_digest);
+    if (f.ack_digest) append_le(out, *f.ack_digest, ack_digest_size);
     return out;
 }
 } // namespace detail
@@ -97,17 +103,18 @@ inline Frame decode(const Bytes& raw) {
     const auto flags = raw.front();
     if (flags >> 6) throw std::invalid_argument("unsupported version");
     Frame f;
-    auto end = raw.end();
+    auto body_end = raw.size();
     if (flags & signed_bit) {
         if (raw.size() < header_size + Signature{}.size())
             throw std::invalid_argument("truncated signature");
         auto& sig = f.signature.emplace();
-        end -= sig.size();
-        std::copy(end, raw.end(), sig.begin());
+        body_end -= sig.size();
+        std::copy(raw.begin() + body_end, raw.end(), sig.begin());
     }
     if (flags & ack_digest_bit) {
-        if (end == raw.begin() + header_size) throw std::invalid_argument("missing ACK digest");
-        f.ack_digest = *--end;
+        if (body_end < header_size + ack_digest_size) throw std::invalid_argument("truncated ACK digest");
+        body_end -= ack_digest_size;
+        f.ack_digest = detail::read_le(raw, body_end, ack_digest_size);
     }
     f.game_id = static_cast<std::uint16_t>(detail::read_le(raw, 1, 2));
     f.match_id = detail::read_le(raw, 3, 4);
@@ -115,7 +122,7 @@ inline Frame decode(const Bytes& raw) {
     f.operation = static_cast<Operation>((flags >> 3) & 1);
     f.ack_requested = (flags & 4) != 0;
     f.attempt = flags & 3;
-    f.body.assign(raw.begin() + header_size, end);
+    f.body.assign(raw.begin() + header_size, raw.begin() + body_end);
     validate(f, f.signature.has_value());
     return f;
 }

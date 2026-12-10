@@ -1,5 +1,6 @@
 """Transport-independent codec for MCGP wire version zero."""
 
+from binascii import crc32
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from enum import IntEnum
@@ -9,6 +10,7 @@ import struct
 WIRE_VERSION = 0
 SIGNED = 0x20
 ACK_DIGEST = 0x10
+ACK_DIGEST_SIZE = 4
 HEADER_SIZE = 10
 SIGNATURE_SIZE = 64
 MIN_FRAME = HEADER_SIZE
@@ -37,10 +39,10 @@ def new_match_id(existing: Collection[int] = ()) -> int:
 
 
 def payload_digest(body: bytes) -> int:
-    """Sum the acknowledged TURN's game bytes modulo 256. The empty sum is zero."""
+    """Return CRC-32/ISO-HDLC of the acknowledged TURN's game body."""
     if not isinstance(body, bytes):
         raise ProtocolError("expected game body bytes")
-    return sum(body) & 0xFF
+    return crc32(body)
 
 
 @dataclass(frozen=True)
@@ -75,11 +77,12 @@ class Frame:
         if not isinstance(self.signature, bytes) or len(self.signature) not in (0, SIGNATURE_SIZE):
             raise ProtocolError("invalid signature length")
         if self.ack_digest is not None:
-            if type(self.ack_digest) is not int or not 0 <= self.ack_digest <= 255:
+            if type(self.ack_digest) is not int or not 0 <= self.ack_digest <= 0xFFFFFFFF:
                 raise ProtocolError("invalid ACK digest")
             if self.operation == Operation.TURN and self.turn == 0:
                 raise ProtocolError("initial TURN cannot acknowledge a previous TURN")
-        if len(self.body) + len(self.signature) + int(self.ack_digest is not None) > MAX_BODY:
+        digest_size = ACK_DIGEST_SIZE if self.ack_digest is not None else 0
+        if len(self.body) + len(self.signature) + digest_size > MAX_BODY:
             raise ProtocolError("body and trailers too large")
         if self.operation == Operation.ACK and self.ack_requested:
             raise ProtocolError("ACK cannot request an ACK")
@@ -92,13 +95,14 @@ class Frame:
         digest = b""
         if self.ack_digest is not None:
             flags |= ACK_DIGEST
-            digest = bytes([self.ack_digest])
+            digest = self.ack_digest.to_bytes(ACK_DIGEST_SIZE, "little")
         header = struct.pack("<BHI", flags, self.game_id, self.match_id)
         return header + self.turn.to_bytes(3, "little") + self.body + digest
 
     def signing_bytes(self) -> bytes:
         """All bytes preceding the signature, starting with the header with SIGNED set."""
-        if len(self.body) + int(self.ack_digest is not None) > MAX_SIGNED_BODY:
+        digest_size = ACK_DIGEST_SIZE if self.ack_digest is not None else 0
+        if len(self.body) + digest_size > MAX_SIGNED_BODY:
             raise ProtocolError("signed body too large")
         return self._message(True)
 
@@ -122,11 +126,11 @@ class Frame:
         if flags >> 6 != WIRE_VERSION:
             raise ProtocolError("unsupported version")
         signature_at = len(raw) - (SIGNATURE_SIZE if flags & SIGNED else 0)
-        body_end = signature_at - (1 if flags & ACK_DIGEST else 0)
+        body_end = signature_at - (ACK_DIGEST_SIZE if flags & ACK_DIGEST else 0)
         if body_end < HEADER_SIZE:
             raise ProtocolError("truncated frame trailer")
         operation = Operation((flags >> 3) & 1)
-        digest = raw[body_end] if flags & ACK_DIGEST else None
+        digest = int.from_bytes(raw[body_end:signature_at], "little") if flags & ACK_DIGEST else None
         return cls(game_id, match_id, int.from_bytes(raw[7:10], "little"),
                    raw[HEADER_SIZE:body_end], operation, bool(flags & 4), flags & 3,
                    raw[signature_at:], digest)

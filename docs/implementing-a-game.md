@@ -20,14 +20,14 @@ Here a player sends action byte `04` in an experimental game (`0xFF20`) and requ
  A   game       match         turn    action
 ```
 
-**To include an ACK digest**, set `0x10` and append the sum of the accepted TURN’s game bytes modulo 256. For the example above, the digest is `04`. Place it after your own game body. On a standalone ACK it refers to the numbered TURN. On a reply TURN it refers to the preceding TURN.
+**To include an ACK digest**, set `0x10` and compute CRC-32/ISO-HDLC over the accepted TURN’s game body. The single action byte `04` above gives `0xD56F2B94`. Append `94 2b 6f d5` after your own game body. On a standalone ACK it refers to the numbered TURN. On a reply TURN it refers to the preceding TURN.
 
 **To sign any TURN or ACK**, set bit `0x20`, sign everything assembled so far (including any digest), then append the 64-byte Ed25519 result. In this example that changes the first byte from `04` to `24`. The player's existing MeshCore private key can stay on the radio. For verification, use the public key from the expected player's advert or a shared contact. No handshake is needed.
 
 ## Receive a reply
 
 - Check the frame length, flags, channel, game and match. Find the expected player using the game rules. With the signing bit set, verify the last 64 bytes against the preceding bytes. Reject a missing required signature, an invalid signature or an unknown signer. A UI can show **verified signature** or **unsigned** on accepted replies.
-- If `0x10` is set, read the last byte before the signature (or the last packet byte when unsigned). Compare it with the referenced TURN’s payload checksum. Discard the entire reply on a mismatch.
+- If `0x10` is set, read the four bytes immediately before the signature (or at the end of the packet when unsigned) as a little-endian integer. Compare it with CRC-32/ISO-HDLC of the referenced TURN’s game body. Discard the entire reply on a mismatch.
 - For a TURN, check the sequence and validate the action against the current state. Commit it once. The immediately following legal opponent move can confirm your pending move when the game specifies that rule.
 - If the move asks for confirmation and your next move can acknowledge it, start a three-minute timer. Sending your move cancels the timer. If it expires, automatically send a separate ACK with the same game, match, turn and attempt. Its request bit is clear. A spectator always stays silent.
 - For an ACK, check its responder, body and reference to a pending local attempt. Update delivery status. The board and turn order stay the same. [Example of a five-packet exchange](reliability.md)
