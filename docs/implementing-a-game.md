@@ -26,14 +26,14 @@ For example, X plays Tic-tac-toe cell 4 on turn 1 and requests confirmation. Her
 
 - Check the frame length, flags, channel, game and match. Find the expected player using the game rules. With the signing bit set, verify the last 64 bytes against the preceding bytes. Reject a missing required signature, an invalid signature or an unknown signer. A UI can show **verified signature** or **unsigned** on accepted replies.
 - For a TURN, check the sequence and validate the action against the current state. Commit it once. The immediately following legal opponent move can confirm your pending move when the game specifies that rule.
-- If the move asks for confirmation and you can play promptly, send your next move. If you need time, send a separate ACK with the same game, match, turn and attempt. Its request bit is clear. A spectator always stays silent.
+- If the move asks for confirmation and your next move can acknowledge it, start a three-minute timer. Sending your move cancels the timer. If it expires, automatically send a separate ACK with the same game, match, turn and attempt. Its request bit is clear. A spectator always stays silent.
 - For an ACK, check its responder, body and reference to a pending local attempt. Update delivery status. The board and turn order stay the same. [Example of a five-packet exchange](reliability.md)
 
 ## Recover after loss
 
 Persist accepted actions, the match context, pending attempts and which attempts you acknowledged. Replaying a duplicate must never apply a move twice. Discard an out-of-order move or buffer a bounded number until the gap is filled. Preserve the first valid action if a different action arrives for an occupied turn. A returning player or spectator needs the missing valid records before resuming.
 
-If a requested confirmation is missing, retry with increasing, randomised backoff. Preserve the action, increment the attempt field and sign the new header when signing. After three retries report delivery as unconfirmed and continue to accept late evidence. [Reliability](reliability.md)
+If a requested confirmation is missing, allow six minutes per send. Preserve the action, increment the attempt field and sign the new header when signing. The default sends twice more, at six and twelve minutes. Cancel retries as soon as a valid ACK or reply TURN arrives. After a final six-minute wait, report unconfirmed delivery and continue to accept late evidence. [Reliability](reliability.md)
 
 ## Connect a companion
 

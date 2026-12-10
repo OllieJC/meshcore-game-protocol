@@ -2,7 +2,7 @@
 
 **Draft GitHub release notes · proposed tag `v0.0.1` · mark as pre-release**
 
-This first alpha defines MCGP wire version 0 for asynchronous turn-based games over stock MeshCore group datagrams. A 10-byte common header carries a Game ID, Match ID, turn number and flags. Games can sign a TURN or ACK with the player's existing MeshCore key by setting bit 5 and appending a 64-byte Ed25519 signature. A legal next move can confirm the previous move, or a player can acknowledge separately and play later.
+This first alpha defines MCGP wire version 0 for asynchronous turn-based games over stock MeshCore group datagrams. A 10-byte common header carries a Game ID, Match ID, turn number and flags. Games can sign a TURN or ACK with the player's existing MeshCore key by setting bit 5 and appending a 64-byte Ed25519 signature. A legal next move can confirm the previous move. By default the device automatically acknowledges after three minutes of thinking time. Unconfirmed sends get two retries six minutes apart.
 
 Tic-tac-toe is the first registered game (`0x0010`). Its ordinary move fits in 11 bytes, or 75 when signed before MeshCore overhead. The Python 3.10+ reference includes an interactive terminal game and a simulated two-player match with a passive spectator. The release includes the independent Game ID register, developer guide, game template and machine-readable interoperability vectors.
 

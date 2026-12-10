@@ -74,7 +74,7 @@ Keep role assignments, signing policy and known player keys with match state, ac
 When a TURN requests confirmation, the game designates who can answer. A player can confirm in either of two ways.
 
 - **Reply with a TURN.** If the game defines the next legal move as evidence of accepting the previous move, send it normally. The recipient MUST validate and commit it before counting the confirmation. “TURN+ACK” describes what that one TURN does. It needs no extra flag, operation or body byte. Its request bit asks for confirmation of its own action.
-- **Reply with an ACK.** After accepting the action, copy its Game ID, Match ID, turn number and attempt. Set operation to ACK and clear the request bit. Apply the game's signing policy to this ACK independently. A player can send the ACK now and play later.
+- **Reply with an ACK.** After accepting the action, copy its Game ID, Match ID, turn number and attempt. Set operation to ACK and clear the request bit. Apply the game's signing policy to this ACK independently. A player can send the ACK and play later. The game or client chooses how long to wait for a reply move before sending a separate ACK.
 
 Games MUST specify which subsequent move confirms which action, when a separate ACK is needed and which participant each reply represents. Multiplayer games MUST define how to recognise each required responder. One reply cannot prove acceptance by every player. An invalid, unexpected, future or duplicate move cannot supply new implicit confirmation. Spectators MUST NOT reply. An ACK MUST NOT request or trigger another ACK.
 
@@ -82,7 +82,9 @@ Use an explicit ACK only for a local pending action that requested confirmation 
 
 ## 7. Retrying and observing
 
-If confirmation is missing, the sender MAY retransmit the same action with the next attempt number. Allow at most three retries. Use increasing backoff with jitter and account for radio congestion. After the last response window, stop sending and mark delivery **unconfirmed**. Keep the local action. A later valid move or ACK can still confirm it. [Reliability examples](reliability.md)
+If confirmation is missing, a sender MAY retry the same logical TURN. Increment the attempt for each retry and re-sign the updated packet when signed. The two-bit field represents attempts 0 through 3. It MUST NOT wrap for the same action. Receivers MUST handle all four encodings, regardless of how many retries they send themselves. Stop automatic retries once the required confirmation arrives. On exhausting the local retry policy, keep the action and report delivery as unconfirmed. A later valid ACK or reply TURN can still confirm it.
+
+**Recommended client defaults.** Allow three minutes for a reply move before sending a separate ACK. Allow six minutes per transmission and use at most two automatic retries (three sends total). The wire defines no timer, negotiation or required automatic retry count. A client MAY acknowledge sooner, wait longer, use fewer attempts or use attempt 3. Receivers MUST NOT reject an otherwise valid packet because its timing differs from their own policy. [Reliability examples](reliability.md)
 
 Spectators follow the same validation and sequencing rules, beginning at TURN 0. They MUST NOT transmit moves or ACKs. A spectator needs the missing prefix before displaying a complete state. Recovery or private information is game-specific. [Security considerations](security.md)
 

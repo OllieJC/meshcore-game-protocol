@@ -27,7 +27,7 @@ python -m examples.tic_tac_toe
 python -m examples.tic_tac_toe --interactive
 ```
 
-The simulation prints the packets exchanged by two players, including a lost setup ACK, a retry and moves that confirm earlier turns. A passive spectator reconstructs the final board. Interactive mode lets two people play from one terminal.
+The simulation prints the packets exchanged by two players, including a lost move, a six-minute retry, a reply move and an automatic ACK after three minutes. The virtual clock skips the waits. A passive spectator reconstructs the final board. Interactive mode lets two people play from one terminal.
 
 To exercise optional signatures and run the maintainer checks, install the signing extra. In this example only O signs, so you can compare both reply sizes on the same board.
 

@@ -2,7 +2,8 @@
 
 import argparse
 from pathlib import Path
-from time import monotonic, sleep
+from random import SystemRandom
+from time import sleep
 
 from mcgp.companion import LinkError, UsbCompanion
 from mcgp.protocol import Frame, ProtocolError
@@ -51,7 +52,7 @@ def main() -> None:
                 expected[args.role] = radio.public_key
             signing = args.role != "S" and (args.sign or args.require_signatures)
             match = Match(args.match_id, args.role, channel=radio.channel,
-                          x_key=expected["X"], o_key=expected["O"], path=args.state,
+                          x_key=expected["X"], o_key=expected["O"], path=args.state, rng=SystemRandom(),
                           require_signatures=args.require_signatures, signer=radio.sign if signing else None)
             client = Client(radio)
             client.add(match)
@@ -70,7 +71,7 @@ def run(client: Client, match: Match, radio: UsbCompanion, moves: list[int] | No
         for datagram in radio.poll():
             try:
                 pending = match.pending
-                result = client.receive(datagram, defer_ack=True)
+                result = client.receive(datagram)
                 if result == "conflict":
                     raise ProtocolError("conflicting turn received. Check the match with the other player.")
                 if result == "processed":
@@ -84,28 +85,30 @@ def run(client: Client, match: Match, radio: UsbCompanion, moves: list[int] | No
             except TransportError as exc:
                 print(f"ACK submission failed: {exc}")
         try:
-            client.poll(monotonic())
+            client.poll()
             if match.can_play:
                 if match.next_turn == 0:
-                    client.play(match, now=monotonic())
+                    client.play(match)
                 else:
                     # Both scripts use preferences and skip cells already occupied.
                     cell = next((index for index in cell_order if match.board[index] == "."), None)
                     if cell is None:
                         raise ProtocolError("no free scripted cell. Restart with an updated --moves list.")
-                    client.play(match, cell, now=monotonic())
+                    client.play(match, cell)
         except LinkError:
             raise
         except TransportError as exc:
-            print(f"TURN submission failed: {exc}. Delivery remains unconfirmed.")
+            print(f"Packet submission failed: {exc}. Delivery remains unconfirmed.")
         current = match.next_turn, match.pending
         if current != previous:
             print(f"Accepted turns: {match.next_turn}\n{match.render()}")
             if match.result:
                 print(f"Result: {match.result}")
             if match.pending:
-                status = "attempts exhausted" if match.pending.exhausted else f"attempt {match.pending.attempt}"
-                print(f"Turn {match.pending.turn} delivery unconfirmed ({status})")
+                if match.pending.exhausted:
+                    print(f"Turn {match.pending.turn}: Undelivered (no acknowledgement).")
+                else:
+                    print(f"Turn {match.pending.turn} awaiting confirmation (attempt {match.pending.attempt}).")
             previous = current
         sleep(0.25)
 

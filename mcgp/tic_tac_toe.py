@@ -3,10 +3,12 @@
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 import json
+from math import isfinite
 import os
 from pathlib import Path
-from random import Random, SystemRandom
+from random import Random
 from tempfile import NamedTemporaryFile
+from time import monotonic, time
 
 from .protocol import Frame, Operation, ProtocolError
 from .transport import Datagram, Transport
@@ -15,7 +17,16 @@ GAME_ID = 0x0010
 LINES = ((0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8),
          (0, 4, 8), (2, 4, 6))
 MAX_MATCHES = 32
+ACK_WAIT = 180
+RETRY_WAIT = 360
+LAST_AUTO_ATTEMPT = 2
 _MAX_SNAPSHOT = 4096
+_CLOCK_ORIGIN = time() - monotonic()
+
+
+def _local_time() -> float:
+    """Unix seconds for snapshots, advancing monotonically while this process runs."""
+    return _CLOCK_ORIGIN + monotonic()
 
 
 class TurnConflict(ProtocolError):
@@ -69,6 +80,8 @@ class _State:
     board: str = "........."
     replies: tuple[int, ...] = ()
     pending: Pending | None = None
+    retry_at: float | None = None
+    ack_at: float | None = None
 
 
 class Match:
@@ -77,7 +90,8 @@ class Match:
     def __init__(self, match_id: int, role: str, *, x_key: bytes | None = None,
                  o_key: bytes | None = None, require_signatures: bool = False,
                  signer: Callable[[bytes], bytes] | None = None, channel: str = "local",
-                 path: Path | None = None, rng: Random | None = None) -> None:
+                 path: Path | None = None, rng: Random | None = None,
+                 clock: Callable[[], float] = _local_time) -> None:
         Frame(GAME_ID, match_id, 0)
         if role not in ("X", "O", "S"):
             raise ProtocolError("invalid match role")
@@ -109,8 +123,8 @@ class Match:
         self.role = role
         self.channel = channel
         self._path = path
-        self._rng = rng if rng is not None else SystemRandom()
-        self._deadline: float | None = None
+        self._clock = clock
+        self._rng = rng
         self._state = self._load() if path is not None else _State()
 
     @property
@@ -140,7 +154,7 @@ class Match:
     def render(self) -> str:
         return "\n".join(" | ".join(self.board[i:i + 3]) for i in (0, 3, 6))
 
-    def play(self, cell: int | None = None, *, now: float, ack_requested: bool = True) -> Frame:
+    def play(self, cell: int | None = None, *, now: float | None = None, ack_requested: bool = True) -> Frame:
         """Commit a local action and return attempt zero for submission."""
         if not self.can_play:
             raise ProtocolError("local action unavailable")
@@ -155,39 +169,56 @@ class Match:
         frame = Frame(GAME_ID, self.match_id, self.next_turn, body, ack_requested=ack_requested)
         board = _apply(self.board, frame)
         frame = self._sign(frame)
-        state = _State(self.history + (frame,), board,
-                       self._state.replies + (0,), Pending(frame.turn) if ack_requested else None)
-        self._commit(state)
-        if self.pending is not None:
-            self._arm(now, 0)
+        replies = self._state.replies
+        if self._state.ack_at is not None:
+            # This move confirms the last received TURN, including after a restart.
+            replies = replies[:-1] + (replies[-1] | (1 << self.history[-1].attempt),)
+        if now is None:
+            now = self._clock()
+        pending = Pending(frame.turn) if ack_requested else None
+        retry_at = self._retry_time(now) if pending else None
+        self._commit(_State(self.history + (frame,), board, replies + (0,), pending, retry_at))
         return frame
 
-    def _arm(self, now: float, attempt: int) -> None:
-        self._deadline = now + self._rng.uniform(30, 60) * 2 ** attempt
+    def _retry_time(self, now: float) -> float:
+        jitter = self._rng.uniform(0, 5) if self._rng is not None else 0
+        return now + RETRY_WAIT + jitter
 
     def retry_due(self, now: float) -> Frame | None:
-        """Reserve a due attempt once, or mark delivery unconfirmed after the final wait."""
+        """Reserve one due retry, or mark the action unconfirmed after its last window."""
         pending = self.pending
-        if pending is None or pending.exhausted:
+        deadline = self._state.retry_at
+        if pending is None or deadline is None or now < deadline:
             return None
-        if self._deadline is None:
-            self._arm(now, pending.attempt)
-            return None
-        if now < self._deadline:
-            return None
-        if pending.attempt == 3:
-            self._commit(replace(self._state, pending=replace(pending, exhausted=True)))
+        if pending.attempt >= LAST_AUTO_ATTEMPT:
+            self._commit(replace(self._state, pending=replace(pending, exhausted=True), retry_at=None))
             return None
         pending = replace(pending, attempt=pending.attempt + 1)
         retry = self.history[pending.turn].retry(pending.attempt, self._signer)
         self._verify(retry, self.role)
-        self._commit(replace(self._state, pending=pending))
-        self._arm(now, pending.attempt)
+        deadline = now + RETRY_WAIT if pending.attempt == LAST_AUTO_ATTEMPT else self._retry_time(now)
+        self._commit(replace(self._state, pending=pending, retry_at=deadline))
         return retry
 
-    def receive(self, frame: Frame, *, sender: str | None = None,
-                defer_ack: bool = False) -> Frame | None:
-        """Accept a frame. Set defer_ack when the next move will acknowledge it."""
+    def ack_due(self, now: float) -> Frame | None:
+        """Return one standalone ACK if the local player has yet to reply with a move."""
+        if self._state.ack_at is None or now < self._state.ack_at:
+            return None
+        return self._ack(self._state, self.history[-1])
+
+    def _ack(self, state: _State, frame: Frame) -> Frame:
+        reply = self._sign(frame.ack())
+        replies = list(state.replies)
+        replies[frame.turn] |= 1 << frame.attempt
+        if state.ack_at is not None and frame.turn == len(state.history) - 1:
+            replies[frame.turn] |= 1 << state.history[-1].attempt
+            state = replace(state, ack_at=None)
+        self._commit(replace(state, replies=tuple(replies)))
+        return reply
+
+    def receive(self, frame: Frame, *, sender: str | None = None, now: float | None = None,
+                defer_ack: bool = True) -> Frame | None:
+        """Accept a TURN and allow three minutes to play. Use defer_ack=False to ACK now."""
         if (frame.game_id, frame.match_id) != (GAME_ID, self.match_id):
             return None
         expected = actor(frame.turn)
@@ -198,7 +229,7 @@ class Match:
             if (pending is not None and frame.turn == pending.turn and frame.attempt <= pending.attempt
                     and sender in (None, other(expected))):
                 self._verify(frame, other(expected))
-                self._commit(replace(self._state, pending=None))
+                self._commit(replace(self._state, pending=None, retry_at=None))
             return None
 
         if sender is not None and sender != expected:
@@ -207,7 +238,8 @@ class Match:
         if frame.turn > self.next_turn:
             raise ProtocolError("missing prior turn")
         self._verify(frame, expected)
-        if frame.turn < self.next_turn:
+        new_turn = frame.turn == self.next_turn
+        if not new_turn:
             accepted = self.history[frame.turn]
             if (accepted.body, accepted.ack_requested, bool(accepted.signature)) != (
                     frame.body, frame.ack_requested, bool(frame.signature)):
@@ -222,19 +254,26 @@ class Match:
             state = _State(self.history + (frame,), _apply(self.board, frame),
                            state.replies + (0,), pending)
 
-        reply = None
-        bit = 1 << frame.attempt
-        reply_with_move = (defer_ack and frame.attempt == 0 and frame.turn > 0
-                           and frame.turn == len(state.history) - 1 and outcome(state.board) is None)
-        if (frame.ack_requested and not reply_with_move and self.role == other(expected)
-                and (state.replies[frame.turn] & bit) == 0):
-            replies = list(state.replies)
-            replies[frame.turn] |= bit
-            state = replace(state, replies=tuple(replies))
-            reply = self._sign(frame.ack())
+        if (frame.ack_requested and self.role == other(expected)
+                and not state.replies[frame.turn] & (1 << frame.attempt)):
+            last = state.history[-1]
+            waiting = (state.ack_at is not None and frame.turn == last.turn
+                       and frame.attempt == last.attempt)
+            if defer_ack and new_turn and frame.turn > 0 and outcome(state.board) is None:
+                if now is None:
+                    now = self._clock()
+                state = replace(state, ack_at=now + ACK_WAIT)
+            elif not (defer_ack and waiting):
+                return self._ack(state, frame)
         if state is not self._state:
             self._commit(state)
-        return reply
+        return None
+
+    def due(self, now: float | None = None) -> Frame | None:
+        """Service this match on its local clock or a supplied test clock."""
+        if now is None:
+            now = self._clock()
+        return self.ack_due(now) or self.retry_due(now)
 
     def _sign(self, frame: Frame) -> Frame:
         if self._signer is None:
@@ -275,9 +314,9 @@ class Match:
             raise ProtocolError("match state file too large")
         try:
             obj = json.loads(raw)
-            context = (obj["schema"], obj["channel"], obj["match_id"], obj["role"])
+            context = (obj["channel"], obj["match_id"], obj["role"])
             if (type(obj["schema"]) is not int or type(obj["match_id"]) is not int
-                    or context != (3, self.channel, self.match_id, self.role)
+                    or obj["schema"] not in (3, 4) or context != (self.channel, self.match_id, self.role)
                     or obj["identity"] != self._identity()):
                 raise ProtocolError("match state belongs to a different context or schema")
             history = obj["history"]
@@ -307,23 +346,42 @@ class Match:
                 if (not frames or type(turn) is not int or turn != len(frames) - 1
                         or actor(turn) != self.role or not frames[-1].ack_requested
                         or type(attempt) is not int or not 0 <= attempt <= 3
-                        or type(exhausted) is not bool or (exhausted and attempt != 3)):
+                        or type(exhausted) is not bool or (exhausted and attempt < LAST_AUTO_ATTEMPT)):
                     raise ProtocolError("invalid stored pending turn")
-                if frames[-1].signature and self._signer is None and not exhausted:
+                if frames[-1].signature and self._signer is None and attempt < LAST_AUTO_ATTEMPT:
                     raise ProtocolError("resuming signed retries requires the local signer")
                 pending = Pending(turn, attempt, exhausted)
-            return _State(tuple(frames), board, tuple(replies), pending)
+            retry_at = ack_at = None
+            can_defer = bool(len(frames) > 1 and self.role == other(actor(frames[-1].turn))
+                             and frames[-1].ack_requested and outcome(board) is None
+                             and not replies[-1] & (1 << frames[-1].attempt))
+            if obj["schema"] == 3:
+                now = self._clock()
+                if pending and not pending.exhausted:
+                    retry_at = now + RETRY_WAIT
+                if can_defer:
+                    ack_at = now + ACK_WAIT
+            else:
+                retry_at, ack_at = obj["retry_at"], obj["ack_at"]
+                for deadline in (retry_at, ack_at):
+                    if deadline is not None and (type(deadline) not in (float, int) or not isfinite(deadline)):
+                        raise ProtocolError("invalid stored deadline")
+                if ((ack_at is not None) != can_defer
+                        or (retry_at is not None) != bool(pending and not pending.exhausted)):
+                    raise ProtocolError("timer belongs to the wrong turn")
+            return _State(tuple(frames), board, tuple(replies), pending, retry_at, ack_at)
         except ProtocolError:
             raise
-        except (ValueError, TypeError, KeyError, RecursionError) as exc:
+        except (ValueError, TypeError, KeyError, RecursionError, OverflowError) as exc:
             raise ProtocolError("invalid match state file") from exc
 
     def _commit(self, state: _State) -> None:
         if self._path is not None:
             pending = state.pending
             obj = {
-                "schema": 3, "channel": self.channel, "match_id": self.match_id, "role": self.role,
+                "schema": 4, "channel": self.channel, "match_id": self.match_id, "role": self.role,
                 "identity": self._identity(),
+                "retry_at": state.retry_at, "ack_at": state.ack_at,
                 "history": [frame.encode().hex() for frame in state.history],
                 "replies": state.replies,
                 "pending": [pending.turn, pending.attempt, pending.exhausted] if pending else None,
@@ -342,8 +400,6 @@ class Match:
                 if temporary is not None:
                     temporary.unlink(missing_ok=True)
         self._state = state
-        if state.pending is None:
-            self._deadline = None
 
 
 class Client:
@@ -359,7 +415,7 @@ class Client:
             raise ProtocolError("duplicate match or configured match limit reached")
         self._matches[key] = match
 
-    def receive(self, datagram: Datagram, *, defer_ack: bool = False) -> str:
+    def receive(self, datagram: Datagram, *, now: float | None = None, defer_ack: bool = True) -> str:
         """Process a datagram and return 'processed', 'ignored' or 'conflict'."""
         try:
             frame = Frame.decode(datagram.payload)
@@ -367,7 +423,7 @@ class Client:
             if frame.game_id != GAME_ID or match is None:
                 return "ignored"
             pending = match.pending
-            reply = match.receive(frame, sender=datagram.sender, defer_ack=defer_ack)
+            reply = match.receive(frame, sender=datagram.sender, now=now, defer_ack=defer_ack)
             if frame.operation == Operation.ACK and (pending is None or match.pending is not None):
                 return "ignored"
         except TurnConflict:
@@ -378,16 +434,16 @@ class Client:
             self.transport.send(match.channel, reply.encode())
         return "processed"
 
-    def play(self, match: Match, cell: int | None = None, *, now: float,
+    def play(self, match: Match, cell: int | None = None, *, now: float | None = None,
              ack_requested: bool = True) -> None:
         if self._matches.get((match.channel, match.match_id)) is not match:
             raise ProtocolError("match is not configured")
         frame = match.play(cell, now=now, ack_requested=ack_requested)
         self.transport.send(match.channel, frame.encode())
 
-    def poll(self, now: float) -> None:
-        """Service due retries in the configured matches."""
+    def poll(self, now: float | None = None) -> None:
+        """Service automatic acknowledgements and retries on the same clock as play and receive."""
         for match in self._matches.values():
-            frame = match.retry_due(now)
+            frame = match.due(now)
             if frame is not None:
                 self.transport.send(match.channel, frame.encode())

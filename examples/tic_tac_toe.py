@@ -1,12 +1,13 @@
 """Play locally or run a scripted two-player game with a passive spectator."""
 
 import argparse
-from functools import partial
-from random import Random
+from queue import Empty, Queue
+from threading import Thread
+from time import monotonic
 
 from mcgp.protocol import Frame, Operation, new_match_id
 from mcgp.simulation import Network
-from mcgp.tic_tac_toe import Client, Match, actor, other
+from mcgp.tic_tac_toe import Client, Match, actor
 from mcgp.transport import Datagram
 
 
@@ -23,7 +24,7 @@ def setup(network: Network, match_id: int, *, sign: tuple[str, ...] = ()) -> dic
         signer = keys[role].sign if role in keys else None
         client = Client(endpoint)
         match = Match(match_id, role, x_key=contacts.get("X"), o_key=contacts.get("O"),
-                      signer=signer, rng=Random(0))
+                      signer=signer, clock=lambda: network.now)
         client.add(match)
         endpoint.receive = client.receive
         peers[role] = client, match
@@ -35,34 +36,40 @@ def scripted(sign: tuple[str, ...] = ()) -> None:
         frame = Frame.decode(datagram.payload)
         if receiver == "S":
             auth = "signed" if frame.signature else "unsigned"
-            print(f"  {datagram.sender} sends {frame.operation.name} {frame.turn} "
-                  f"(attempt {frame.attempt}, {auth}, {len(datagram.payload)} bytes)")
-        if frame.turn == 0 and frame.operation == Operation.ACK and frame.attempt == 0:
-            return ()
-        if frame.turn == 0 and frame.operation == Operation.TURN and receiver == "O":
-            return (0, 1)
+            print(f"  {network.now / 60:4.0f} min  {datagram.sender} sends {frame.operation.name} "
+                  f"{frame.turn} (attempt {frame.attempt}, {auth}, {len(datagram.payload)} bytes)")
+        if frame.operation == Operation.TURN and frame.turn == 1 and receiver == "O":
+            if frame.attempt == 0:
+                return ()  # The first move is lost on the way to O.
+            return (0, 1)  # A duplicate retry must not restart the reply window.
         return (0,)
 
     network = Network(impair)
-    match_id = 0x12345678
-    peers = setup(network, match_id, sign=sign)
+    peers = setup(network, 0x12345678, sign=sign)
     x, x_match = peers["X"]
-    print(f"Simulated Tic-tac-toe match 0x{match_id:08X}")
-    x.play(x_match, now=network.now)
-    network.advance(60)
-    print("Initialisation ACK lost. X retries after backoff.")
-    x.poll(network.now)
-    network.advance()
-    for turn, cell in enumerate((4, 0, 3, 1, 5), start=1):
-        role = actor(turn)
-        client, match = peers[role]
-        receiver, _ = peers[other(role)]
-        # On the first two moves the opponent is ready to play straight away.
-        receiver.transport.receive = partial(receiver.receive, defer_ack=turn in (1, 2))
-        client.play(match, cell, now=network.now, ack_requested=turn != 4)
-        if turn in (2, 3):
-            print(f"  Turn {turn} also acknowledges turn {turn - 1}.")
+    o, o_match = peers["O"]
+
+    def advance(minutes: int = 0) -> None:
+        network.advance(minutes * 60)
+        for client, _ in peers.values():
+            client.poll()
         network.advance()
+
+    print("Simulated Tic-tac-toe. Times use the virtual clock.")
+    x.play(x_match)
+    advance()
+    x.play(x_match, 4)
+    advance(6)  # X retries move 1. O accepts it for the first time.
+    advance(2)
+    o.play(o_match, 0)
+    advance()
+    print("O's turn 2 confirms X's turn 1. X's retry timer stops.")
+    advance(3)  # X is thinking. Its device acknowledges O's move automatically.
+    print("X has acknowledged turn 2 and can still play later.")
+    for role, cell in (("X", 3), ("O", 1), ("X", 5)):
+        client, match = peers[role]
+        client.play(match, cell)
+        advance()
     print(peers["S"][1].render())
     if any(match.board != x_match.board or match.result != "X" or match.pending
            for _, match in peers.values()):
@@ -78,13 +85,30 @@ def interactive(sign: tuple[str, ...] = ()) -> None:
     network.advance()
     print("Two local players share this terminal. Enter a cell 0-8 or q to quit.")
     print("0 | 1 | 2\n3 | 4 | 5\n6 | 7 | 8")
+    # Keep the game loop running while the terminal is waiting for a person.
+    started = monotonic()
+    answers: Queue[str] = Queue(maxsize=1)
+
+    def read_cell(prompt: str) -> None:
+        try:
+            answers.put(input(prompt).strip())
+        except EOFError:
+            answers.put("q")
+
     while match.result is None:
         print("\n" + match.render())
         role = actor(match.next_turn)
-        try:
-            answer = input(f"{role} to play: ").strip()
-        except EOFError:
-            return
+        Thread(target=read_cell, args=(f"{role} to play: ",), daemon=True).start()
+        while True:
+            network.advance(max(0, monotonic() - started - network.now))
+            for peer, _ in peers.values():
+                peer.poll()
+            network.advance()
+            try:
+                answer = answers.get(timeout=0.25)
+                break
+            except Empty:
+                continue
         if answer.lower() == "q":
             return
         client, current = peers[role]

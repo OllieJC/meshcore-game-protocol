@@ -30,7 +30,7 @@ class Capture:
 
 class MatchTests(unittest.TestCase):
     def setUp(self):
-        self.x, self.o, self.s = (make_match(MID, role, rng=Random(0)) for role in ("X", "O", "S"))
+        self.x, self.o, self.s = (make_match(MID, role) for role in ("X", "O", "S"))
         initial = self.x.play(now=0)
         ack = self.o.receive(initial, sender="X")
         self.s.receive(initial, sender="X")
@@ -38,10 +38,10 @@ class MatchTests(unittest.TestCase):
 
     def test_lost_ack_retry_is_idempotent_and_delayed_ack_confirms(self):
         turn = self.x.play(4, now=0)
-        first_ack = self.o.receive(turn, sender="X")
+        first_ack = self.o.receive(turn, sender="X", defer_ack=False)
         self.assertIsNone(self.o.receive(turn, sender="X"))
         self.assertIsNone(self.x.retry_due(29))
-        retry = self.x.retry_due(60)
+        retry = self.x.retry_due(360)
         self.assertEqual(self.o.receive(retry, sender="X").attempt, 1)
         self.assertIsNone(self.o.receive(retry, sender="X"))
         self.assertNotEqual(turn.signature, retry.signature)
@@ -83,7 +83,7 @@ class MatchTests(unittest.TestCase):
 
     def test_ack_filtering_and_expected_participant(self):
         turn = self.x.play(4, now=0)
-        ack = self.o.receive(turn, sender="X")
+        ack = self.o.receive(turn, sender="X", defer_ack=False)
         self.x.receive(Frame(GAME_ID, MID + 1, 1, operation=Operation.ACK))
         self.x.receive(Frame(GAME_ID, MID, 0, operation=Operation.ACK))
         self.x.receive(Frame(GAME_ID, MID, 3, operation=Operation.ACK))
@@ -104,12 +104,12 @@ class MatchTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ProtocolError, "signature"):
                 self.o.receive(invalid)
         self.assertEqual(self.o.next_turn, 1)
-        self.assertIsNotNone(self.o.receive(move))
+        self.assertIsNotNone(self.o.receive(move, defer_ack=False))
 
     def test_ack_signature_authenticates_its_own_header_and_expected_role(self):
         action = self.x.play(4, now=0)
-        ack = self.o.receive(action)
-        self.x.retry_due(60)
+        ack = self.o.receive(action, defer_ack=False)
+        self.x.retry_due(360)
         for invalid in (replace(ack, attempt=1), seal(ack, "X")):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ProtocolError, "signature"):
                 self.x.receive(invalid)
@@ -120,8 +120,8 @@ class MatchTests(unittest.TestCase):
     def test_reordered_attempts_each_get_one_ack(self):
         action = self.x.play(4, now=0)
         retry = action.retry(3, PRIVATE_KEYS["X"].sign)
-        self.assertEqual(self.o.receive(retry).attempt, 3)
-        self.assertEqual(self.o.receive(action).attempt, 0)
+        self.assertEqual(self.o.receive(retry, defer_ack=False).attempt, 3)
+        self.assertEqual(self.o.receive(action, defer_ack=False).attempt, 0)
         self.assertIsNone(self.o.receive(action))
         self.assertEqual(self.o.history[-1], retry)
 
@@ -129,13 +129,13 @@ class MatchTests(unittest.TestCase):
         action = self.x.play(4, now=0)
         self.assertIsNone(self.o.receive(action, defer_ack=True))
         self.o.play(0, now=0)  # The reply TURN is lost.
-        retry = self.x.retry_due(60)
+        retry = self.x.retry_due(360)
         ack = self.o.receive(retry, defer_ack=True)
         self.x.receive(ack)
         self.assertIsNone(self.x.pending)
         self.assertIsNone(self.o.receive(retry, defer_ack=True))
         self.assertEqual(self.o.next_turn, 3)
-        self.x.receive(self.o.retry_due(60))
+        self.x.receive(self.o.retry_due(360))
         self.assertEqual(self.x.board, self.o.board)
 
     def test_required_and_unknown_signatures(self):
@@ -203,16 +203,81 @@ class MatchTests(unittest.TestCase):
 
     def test_retry_exhaustion_can_be_resolved_after_acceptance(self):
         turn = self.x.play(4, now=0)
-        ack = self.o.receive(turn)
-        for attempt, due in enumerate((60, 180, 420), start=1):
+        ack = self.o.receive(turn, defer_ack=False)
+        for attempt, due in enumerate((360, 720), start=1):
             self.assertEqual(self.x.retry_due(due).attempt, attempt)
             self.assertIsNone(self.x.retry_due(due))
-        self.assertIsNone(self.x.retry_due(900))
-        self.assertEqual(self.x.pending, Pending(1, 3, True))
+        self.assertIsNone(self.x.retry_due(1080))
+        self.assertEqual(self.x.pending, Pending(1, 2, True))
         self.assertEqual(self.x.board, self.o.board)
         self.assertIsNone(self.x.retry_due(10000))
         self.x.receive(ack)
         self.assertIsNone(self.x.pending)
+
+    def test_automatic_ack_once_at_three_minutes_even_with_duplicate(self):
+        action = self.x.play(4, now=0)
+        self.assertIsNone(self.o.receive(action, now=10))
+        self.assertIsNone(self.o.receive(action, now=189))
+        self.assertIsNone(self.o.due(189))
+        ack = self.o.due(190)
+        self.assertEqual((ack.operation, ack.turn, ack.attempt), (Operation.ACK, 1, 0))
+        self.x.receive(ack)
+        self.assertIsNone(self.o.due(999))
+        self.assertIsNone(self.o.receive(action, now=1000))
+        self.assertIsNone(self.x.due(1000))
+        self.assertTrue(self.o.can_play)
+
+    def test_retry_during_ack_window_never_creates_two_automatic_acks(self):
+        action = self.x.play(4, now=0)
+        self.o.receive(action, now=350)
+        retry = self.x.retry_due(360)
+        ack = self.o.receive(retry, now=361)
+        self.assertEqual((ack.operation, ack.attempt), (Operation.ACK, 1))
+        self.assertIsNone(self.o.receive(action, now=370))
+        self.assertIsNone(self.o.due(530))
+
+    def test_sender_exhaustion_still_accepts_late_reply_move(self):
+        action = self.x.play(4, now=0)
+        self.o.receive(action, now=0)
+        self.assertIsNone(self.x.due(359))
+        retry = self.x.due(360)
+        self.assertIsNone(self.x.due(719))
+        final = self.x.due(720)
+        self.assertNotEqual(retry.signature, final.signature)
+        self.assertIsNone(self.x.due(1079))
+        self.assertEqual(self.x.pending, Pending(1, 2))
+        self.assertIsNone(self.x.due(1080))
+        self.assertEqual(self.x.pending, Pending(1, 2, True))
+        self.assertIsNone(self.x.due(5000))
+        self.x.receive(self.o.play(0, now=5000), now=5000)
+        self.assertIsNone(self.x.pending)
+        self.assertEqual(self.x.board, self.o.board)
+
+    def test_reply_two_minutes_after_final_send_cancels_both_timers(self):
+        self.x.play(4, now=0)  # Initial TURN and first retry never reach O.
+        self.x.due(360)
+        final = self.x.due(720)
+        self.assertEqual(final.attempt, 2)
+        self.assertIsNone(self.o.receive(final, now=720))
+        reply = self.o.play(0, now=840)
+        self.x.receive(reply, now=840)
+        self.assertIsNone(self.x.pending)
+        self.assertIsNone(self.o.due(900))  # O already answered with a TURN.
+        self.assertIsNone(self.x.due(1019))
+        ack = self.x.due(1020)
+        self.o.receive(ack)
+        self.assertIsNone(self.o.pending)
+        self.assertIsNone(self.x.due(1080))
+        self.assertEqual(self.x.board, self.o.board)
+
+    def test_retry_jitter_never_shortens_six_minute_window(self):
+        x = make_match(MID, "X", rng=Random(0))
+        x.play(now=0)
+        for attempt, start in ((1, 0), (2, 365)):
+            self.assertIsNone(x.due(start + 360))
+            self.assertEqual(x.due(start + 365).attempt, attempt)
+        self.assertIsNone(x.due(1090))
+        self.assertEqual(x.pending, Pending(0, 2, True))
 
     def test_match_vectors_complete_with_spectator(self):
         for vector in GAME_VECTORS["matches"]:
@@ -287,6 +352,52 @@ class NetworkTests(unittest.TestCase):
         self.assertTrue(all(not c.transport.sent for c, _ in peers.values()))
         self.assertEqual((xm.board, om.board, sm.board), ("OO.XX....",) * 3)
 
+    def test_signed_turn_retry_at_six_reply_at_eight_auto_ack_at_eleven_minutes(self):
+        sent = []
+
+        def deliver(datagram, recipient):
+            frame = Frame.decode(datagram.payload)
+            if recipient == "S":
+                sent.append((network.now, frame))
+            if recipient == "O" and frame.turn == 1 and frame.attempt == 0:
+                return ()
+            return (0,)
+
+        network = Network(deliver)
+        peers = setup(network, MID, sign=("X", "O"))
+        x, xm = peers["X"]
+        o, om = peers["O"]
+
+        def step(seconds):
+            network.advance(seconds)
+            for client, _ in peers.values():
+                client.poll()
+            network.advance()
+
+        x.play(xm)
+        step(0)
+        sent.clear()
+        x.play(xm, 4)
+        step(359)
+        self.assertEqual(om.next_turn, 1)
+        step(1)
+        self.assertEqual(om.next_turn, 2)
+        step(120)
+        o.play(om, 0)
+        step(0)
+        self.assertIsNone(xm.pending)
+        step(179)
+        self.assertEqual(om.pending, Pending(2))
+        step(1)
+        self.assertIsNone(om.pending)
+        step(600)
+        self.assertEqual([(when, f.operation.name, f.turn, f.attempt) for when, f in sent],
+                         [(0, "TURN", 1, 0), (360, "TURN", 1, 1), (480, "TURN", 2, 0),
+                          (660, "ACK", 2, 0)])
+        self.assertTrue(all(len(f.signature) == 64 for _, f in sent))
+        self.assertNotEqual(sent[0][1].signature, sent[1][1].signature)
+        self.assertTrue(all(match.board == xm.board for _, match in peers.values()))
+
     def test_loss_duplication_and_reordering_with_actual_datagrams(self):
         emitted = []
 
@@ -300,7 +411,7 @@ class NetworkTests(unittest.TestCase):
             if frame.operation == Operation.ACK and frame.turn == 1:
                 return ()  # Receiver commits, but ACK is never delivered.
             if frame.operation == Operation.TURN and frame.turn == 1 and receiver == "S":
-                return (5,)  # O's response overtakes turn 1 at the spectator.
+                return (185,)  # O's response overtakes turn 1 at the spectator.
             return (0,)
 
         network = Network(impair)
@@ -309,7 +420,7 @@ class NetworkTests(unittest.TestCase):
         o, om = peers["O"]
         _, sm = peers["S"]
         x.play(xm, now=0)
-        network.advance(60)
+        network.advance(360)
         self.assertEqual((om.next_turn, sm.next_turn), (0, 1))
         x.poll(network.now)
         network.advance()
@@ -318,11 +429,18 @@ class NetworkTests(unittest.TestCase):
         network.advance()
         self.assertEqual(xm.pending, Pending(1))
         self.assertEqual(om.board, xm.board)
+        network.advance(180)
+        o.poll(network.now)  # ACK 1 leaves O but is lost.
+        network.advance()
         o.play(om, 0, now=network.now)
         network.advance(5)
         self.assertIsNone(xm.pending)
         self.assertEqual((sm.next_turn, om.next_turn), (2, 3))
-        self.assertEqual(om.pending, None)
+        self.assertEqual(om.pending, Pending(2))
+        network.advance(175)
+        x.poll(network.now)
+        network.advance()
+        self.assertIsNone(om.pending)
         self.assertEqual(xm.board, om.board)
         # The spectator fills the gap using a previously captured TURN.
         self.assertEqual(peers["S"][0].receive(Datagram("local", om.history[2].encode(), "O")),
@@ -357,29 +475,61 @@ class PersistenceTests(unittest.TestCase):
     def test_recovery_preserves_pending_attempts_duplicate_acks_and_terminal_board(self):
         with TemporaryDirectory() as directory:
             paths = {role: Path(directory) / role for role in ("X", "O")}
-            x, o = (make_match(MID, role, path=paths[role], rng=Random(0)) for role in paths)
+            x, o = (make_match(MID, role, path=paths[role]) for role in paths)
             x.receive(o.receive(x.play(now=0)))
             turn = x.play(4, now=0)
-            o.receive(turn)  # ACK is lost.
+            o.receive(turn, defer_ack=False)  # ACK is lost.
             o = make_match(MID, "O", path=paths["O"])
             self.assertIsNone(o.receive(turn))
-            retry = x.retry_due(60)
+            retry = x.retry_due(360)
             late_ack = o.receive(retry)
-            x = make_match(MID, "X", path=paths["X"], rng=Random(0))
-            self.assertEqual(x.pending, Pending(1, 1))
-            self.assertIsNone(x.retry_due(100))
-            self.assertIsNone(x.retry_due(159))
-            self.assertEqual(x.retry_due(220).attempt, 2)
-            self.assertEqual(x.retry_due(460).attempt, 3)
-            x.retry_due(940)
             x = make_match(MID, "X", path=paths["X"])
-            self.assertEqual(x.pending, Pending(1, 3, True))
+            self.assertEqual(x.pending, Pending(1, 1))
+            self.assertIsNone(x.retry_due(400))
+            self.assertIsNone(x.retry_due(719))
+            self.assertEqual(x.retry_due(720).attempt, 2)
+            self.assertIsNone(x.retry_due(1080))
+            x = make_match(MID, "X", path=paths["X"])
+            self.assertEqual(x.pending, Pending(1, 2, True))
             x.receive(late_ack)
             self.assertIsNone(make_match(MID, "X", path=paths["X"]).pending)
             for player, peer, cell in ((o, x, 0), (x, o, 3), (o, x, 1), (x, o, 5)):
-                player.receive(peer.receive(player.play(cell, now=1000)))
+                player.receive(peer.receive(player.play(cell, now=1200), defer_ack=False))
             self.assertEqual(make_match(MID, "X", path=paths["X"]).result, "X")
             self.assertEqual(make_match(MID, "O", path=paths["O"]).board, x.board)
+
+    def test_restart_keeps_original_ack_deadline_and_cancellation(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "o"
+            x, o = make_match(MID, "X"), make_match(MID, "O", path=path)
+            x.receive(o.receive(x.play(now=0)))
+            move = x.play(4, now=0)
+            o.receive(move, now=10)
+            o = make_match(MID, "O", path=path)
+            self.assertIsNone(o.due(189))
+            self.assertIsNone(o.receive(move, now=189))
+            x.receive(o.due(190))
+            self.assertIsNone(make_match(MID, "O", path=path).due(191))
+            reply = o.play(0, now=195)
+            x.receive(reply, now=195)
+            o.receive(x.play(3, now=210), now=210)
+            o = make_match(MID, "O", path=path)
+            o.play(1, now=230, ack_requested=False)
+            self.assertIsNone(make_match(MID, "O", path=path).due(500))
+
+    def test_old_snapshot_with_attempt_three_never_sends_a_fourth_retry(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "x"
+            x = make_match(MID, "X", path=path)
+            x.play(now=0)
+            snapshot = json.loads(path.read_text())
+            snapshot.update(schema=3, pending=[0, 3, False])
+            del snapshot["retry_at"], snapshot["ack_at"]
+            path.write_text(json.dumps(snapshot))
+            recovered = make_match(MID, "X", path=path, clock=lambda: 100)
+            self.assertIsNone(recovered.due(459))
+            self.assertIsNone(recovered.due(460))
+            self.assertEqual(recovered.pending, Pending(0, 3, True))
 
     def test_state_write_failure_keeps_previous_state_and_sends_no_ack(self):
         with TemporaryDirectory() as directory:
@@ -409,7 +559,7 @@ class PersistenceTests(unittest.TestCase):
                 with self.assertRaises(TransportError):
                     client.play(match, now=0)
                 with self.assertRaises(TransportError):
-                    client.poll(60)
+                    client.poll(360)
             recovered = make_match(MID, "X", path=path)
             self.assertEqual(recovered.pending, Pending(0, 1))
             self.assertEqual(recovered.next_turn, 1)
