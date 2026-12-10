@@ -1,13 +1,46 @@
-__pycache__/
-*.py[cod]
+# Python environments, packaging and test tools
 .venv/
 venv/
-.env
-.DS_Store
+__pycache__/
+*.py[cod]
+*.egg-info/
 build/
 dist/
-*.egg-info/
-.coverage
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# C++ and CMake build products
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.dSYM/
+a.out
+
+# Local radio configuration, credentials and saved matches
+.env
+.env.*
+!.env.example
 .mcgp-*
 *.mcgp-state.json
+
+# Local editor and operating system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
