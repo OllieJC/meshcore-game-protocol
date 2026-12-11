@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import re
 import unittest
 from unittest.mock import patch
 
@@ -69,6 +70,17 @@ class CodecTests(unittest.TestCase):
         for vector in vectors.get("invalid", ()):
             with self.subTest(vector["name"]), self.assertRaises(ProtocolError):
                 Frame.decode(bytes.fromhex(vector["frame_hex"]))
+
+    def test_wire_spec_examples_match_published_vectors(self):
+        spec = VECTORS.with_name("README.md").read_text()
+        examples = re.findall(r"^([0-9a-f |]+?) {2,}(?:TURN|ACK)\b", spec, re.MULTILINE)
+        self.assertTrue(examples, "no wire examples found")
+        published = {row["frame_hex"] for row in json.loads(VECTORS.read_text())["valid"]}
+        for example in examples:
+            with self.subTest(example=example):
+                raw = bytes.fromhex(example.replace("|", " "))
+                self.assertIn(raw.hex(), published)
+                self.assertEqual(Frame.decode(raw).encode(), raw)
 
     def test_invalid_signature_vectors_are_structurally_valid(self):
         vectors = json.loads(VECTORS.read_text())

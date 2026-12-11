@@ -2,12 +2,10 @@
 
 ## v0.0.1 alpha
 
-- Defines wire version 0 with 12-byte and 16-byte headers, 16-bit flags, a 16-bit Match ID and a 16-bit turn counter. Every TURN and ACK carries the first four bytes of the sender’s MeshCore public key. The game body can occupy up to 153 bytes, or 81 with the recipient, digest and signature. Matches use sender-scoped lookup.
-- Supports an optional four-byte little-endian CRC-32/ISO-HDLC ACK digest on standalone ACKs and reply TURNs. Set bit 4 and place it before any signature.
-- Allows a game or player to sign a TURN or ACK with their existing MeshCore key. Set bit 5 and append the 64-byte signature.
-- Establishes the independent 16-bit Game ID register. Tic-tac-toe uses `0x0010` and is the only registered game.
-- Provides independent Python and GNU C++11 codecs and keeps each game’s rules and implementations together. Adds a Tic-tac-toe specification, JSON test vectors, a Python reference, persistent match state, a passive spectator and two radio-free command-line modes.
-- Supports silent open invitations and confirmation of every established TURN, including terminal moves.
-- Allows three minutes for a reply move before an automatic ACK, with two automatic retries six minutes apart. Adds duplicate and conflict handling, deterministic network simulations and GitHub Actions.
-- Adds an optional USB companion example against the stock MeshCore channel data API. Physical radio testing remains outstanding.
-- Uses MeshCore's development type `0xFFFF`. The draft request for permanent type `0x01A0` awaits upstream submission and approval.
+- Introduces wire version 0 for asynchronous games over MeshCore group datagrams. The common header is 12 bytes. It carries 16-bit flags, a four-byte sender prefix and 16-bit Game ID, Match ID and turn number. Bit 2 adds a four-byte recipient. The flags word uses three bits for the wire version and reserves seven for future use.
+- Scopes Match IDs to authorised senders within a channel, outer data type and game. Games can omit recipients throughout play. The 165-byte datagram budget leaves 153 bytes for game data with the shortest header, or 81 with a recipient, ACK digest and signature.
+- Supports open invitations without an ACK timer. Every established TURN needs confirmation by a designated player. A legal reply TURN can acknowledge the preceding move. Terminal moves require a standalone ACK. Spectators stay silent.
+- Recommends three minutes for a reply move and six minutes per transmission, with two automatic retries. The wire supports attempts 0–3. Duplicate delivery and lost acknowledgements leave the accepted game action intact.
+- Defines an optional four-byte little-endian CRC-32/ISO-HDLC of the acknowledged TURN’s game body and an optional 64-byte Ed25519 signature using the sender’s MeshCore key. The signature covers the header, game body and any digest.
+- Adds independent Python 3.10+ and GNU C++11 codecs, a game register, a developer guide and machine-readable vectors. Tic-tac-toe (`0x0010`) is the first registered game, with Python and C++ clients, simulated multiplayer, interactive play and saved matches in Python.
+- Adds GitHub Actions conformance checks and an optional USB companion adapter for stock MeshCore firmware. Physical radio interoperability remains unverified. Outer type `0xFFFF` is for development. Permanent application type `0x01A0` is proposed and awaits upstream approval.

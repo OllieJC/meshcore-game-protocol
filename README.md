@@ -8,7 +8,9 @@ MCGP is an open wire protocol for asynchronous turn-based games over MeshCore. I
 [ flags: 2 ][ sender: 4 ][ optional recipient: 4 ][ game ID: 2 ][ match ID: 2 ][ turn: 2 ][ game body ][ optional ACK digest: 4 ][ optional signature: 64 ]
 ```
 
-The common header is 12 bytes, or 16 when bit 2 includes a recipient. Match lookup uses the sender prefix and 16-bit Match ID within a channel and game. Recipient-less games can omit the recipient throughout play. Every TURN and ACK carries the first four bytes of its sender’s MeshCore public key in key order. Receivers use this prefix to look up a contact. Multi-byte integers are little-endian. TURN carries a game-defined action. Every established TURN needs confirmation, and a game can let a subsequent TURN acknowledge the previous one. Set `0x10` to include CRC-32/ISO-HDLC of the acknowledged TURN’s game payload, encoded in four little-endian bytes. To sign, set `0x20`, sign the header, game body and any digest with the sender's MeshCore key, then append the 64-byte signature. [Wire specification](protocol/README.md) · [Test vectors](protocol/test-vectors.json) · [Reliability](docs/reliability.md) · [Security](docs/security.md)
+The header is **12 bytes**, or **16 bytes** when bit 2 includes a recipient. The sender is the first four bytes of the transmitting player’s MeshCore public key. Within a channel and Game ID, each authorised sender’s prefix and 16-bit Match ID identify the same shared match. Games may omit recipients throughout play. Multi-byte integers use little-endian encoding.
+
+Every established TURN needs confirmation. A game can use the next legal TURN as confirmation or send a standalone ACK. An open invitation can stay unanswered. A reply may carry a four-byte CRC-32/ISO-HDLC of the accepted TURN’s game body (`0x0010`). To sign, set `0x0020`, sign everything through the optional digest with the sender’s MeshCore key, then append the 64-byte Ed25519 signature. [Wire specification](protocol/README.md) · [Test vectors](protocol/test-vectors.json) · [Reliability](docs/reliability.md) · [Security](docs/security.md)
 
 | Implementation | Use |
 | --- | --- |
@@ -16,6 +18,17 @@ The common header is 12 bytes, or 16 when bit 2 includes a recipient. Match look
 | [GNU C++11](protocol/cpp/README.md) | Add `protocol/cpp/include` to the include path and include `<mcgp/frame.hpp>`. The codec is header-only. |
 
 MeshCore handles encryption, channel selection and regional routing. MCGP uses the stock group datagram payload (`0x06`). Use outer data type `0xFFFF` for isolated development. Permanent type `0x01A0` remains a proposal. Physical radio interoperability is unverified. [Compatibility review](docs/meshcore-compatibility.md) · [Draft allocation request](docs/meshcore-allocation.md)
+
+## Run the demonstration
+
+From the repository root, install the local packages with Python 3.10 or newer.
+
+```sh
+python -m pip install . ./games/tic-tac-toe
+python -m mcgp_tictactoe.demo
+```
+
+The simulation plays a match with two players and a passive spectator, including a lost move and a retry. Add `--interactive` for two people playing at one terminal.
 
 ## Games
 

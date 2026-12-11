@@ -24,7 +24,7 @@ flags | sender      | recipient   | game  | match | turn  | action
 
 **To include an ACK digest**, set `0x10` and compute CRC-32/ISO-HDLC over the accepted TURN’s game body. The single action byte `04` above gives `0xD56F2B94`. Append `94 2b 6f d5` after your own game body. On a standalone ACK it refers to the numbered TURN. On a reply TURN it refers to the preceding TURN.
 
-**To sign any TURN or ACK**, set bit `0x20`, sign everything assembled so far (including any digest), then append the 64-byte Ed25519 result. In this example that changes the first byte from `04` to `24`. The player's existing MeshCore private key can stay on the radio. For verification, use the public key from the expected player's advert or a shared contact. No handshake is needed.
+**To sign any TURN or ACK**, set bit 5 (`0x0020`), sign everything assembled so far (including any digest), then append the 64-byte Ed25519 result. In this example that changes the first byte from `04` to `24`. The player's existing MeshCore private key can stay on the radio. For verification, use the public key from the expected player's advert or a shared contact. No handshake is needed.
 
 ## Receive a reply
 
