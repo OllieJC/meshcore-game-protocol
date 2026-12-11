@@ -1,0 +1,2 @@
+include test-vectors.json python/README.md python/radio.md
+recursive-include python/tests *.py

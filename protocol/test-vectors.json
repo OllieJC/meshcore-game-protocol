@@ -1,0 +1,494 @@
+{
+  "wire_version": 0,
+  "auth": {
+    "public_keys": {
+      "A": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "B": "29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7"
+    }
+  },
+  "valid": [
+    {
+      "name": "experimental multibyte turn",
+      "game_id": 65281,
+      "match_id": 65535,
+      "turn": 13398,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "aa",
+      "signer": "B",
+      "signing_bytes_hex": "200029acbae101ffffff5634aa",
+      "signature_hex": "713823cb9782069de726456f65d3726df99f2cffa1976de0639803cb87cebd61ad43f67e67b19add98f3bff32000c671b60190f5864b0b008d2ad017b1dc1b0b",
+      "frame_hex": "200029acbae101ffffff5634aa713823cb9782069de726456f65d3726df99f2cffa1976de0639803cb87cebd61ad43f67e67b19add98f3bff32000c671b60190f5864b0b008d2ad017b1dc1b0b",
+      "sender_hex": "29acbae1",
+      "recipient_hex": null
+    },
+    {
+      "name": "maximum identifiers and counter",
+      "game_id": 65534,
+      "match_id": 65535,
+      "turn": 65535,
+      "operation": 0,
+      "attempt": 3,
+      "body_hex": "",
+      "signer": "A",
+      "signing_bytes_hex": "230003a107bffeffffffffff",
+      "signature_hex": "c464dc62921f813ac6c6767b9ca28d2e332f597ef4037bc75806b68b91d51087ee5a854b6650bfef070e351d2b770d0e0ba858f08016981e05e36d25c2002e01",
+      "frame_hex": "230003a107bffeffffffffffc464dc62921f813ac6c6767b9ca28d2e332f597ef4037bc75806b68b91d51087ee5a854b6650bfef070e351d2b770d0e0ba858f08016981e05e36d25c2002e01",
+      "sender_hex": "03a107bf",
+      "recipient_hex": null
+    },
+    {
+      "name": "minimum match ID with an empty TURN",
+      "game_id": 16,
+      "match_id": 1,
+      "turn": 0,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "",
+      "signer": "A",
+      "signing_bytes_hex": "200003a107bf100001000000",
+      "signature_hex": "6bfa6efb99a4c3eb30c0977e5c453aeaf90ee138462a0c17a3250a9f0bf6f64fac0c9eb3f21a32386006d19fa9107b834accdb585f25af0897ea54cf39342308",
+      "frame_hex": "200003a107bf1000010000006bfa6efb99a4c3eb30c0977e5c453aeaf90ee138462a0c17a3250a9f0bf6f64fac0c9eb3f21a32386006d19fa9107b834accdb585f25af0897ea54cf39342308",
+      "sender_hex": "03a107bf",
+      "recipient_hex": null
+    },
+    {
+      "name": "experimental acknowledged TURN",
+      "game_id": 65280,
+      "match_id": 22136,
+      "turn": 515,
+      "operation": 0,
+      "attempt": 2,
+      "body_hex": "06",
+      "signer": "A",
+      "signing_bytes_hex": "220003a107bf00ff7856030206",
+      "signature_hex": "fcf838a310e8f6e51a8144c4a46069ff683a1feedba52aef58dabd1ab0ed4427e714487826da9645f83962c1307e574044e74751eab79ae2d563f92766d3d10a",
+      "frame_hex": "220003a107bf00ff7856030206fcf838a310e8f6e51a8144c4a46069ff683a1feedba52aef58dabd1ab0ed4427e714487826da9645f83962c1307e574044e74751eab79ae2d563f92766d3d10a",
+      "sender_hex": "03a107bf",
+      "recipient_hex": null
+    },
+    {
+      "name": "experimental ACK with game-defined body",
+      "game_id": 65280,
+      "match_id": 22136,
+      "turn": 515,
+      "operation": 1,
+      "attempt": 2,
+      "body_hex": "03c0",
+      "signer": "B",
+      "signing_bytes_hex": "2a0029acbae100ff7856030203c0",
+      "signature_hex": "ce20712f58ceaf400c5f260db495578e52613041accbdcc8a28a3df7bc623c53a76f8559fc3ab50fcf411b027ae7a34a86d212e2cc8044ea15d395641647ee0a",
+      "frame_hex": "2a0029acbae100ff7856030203c0ce20712f58ceaf400c5f260db495578e52613041accbdcc8a28a3df7bc623c53a76f8559fc3ab50fcf411b027ae7a34a86d212e2cc8044ea15d395641647ee0a",
+      "sender_hex": "29acbae1",
+      "recipient_hex": null
+    },
+    {
+      "name": "experimental multibyte turn (unsigned)",
+      "game_id": 65281,
+      "match_id": 65535,
+      "turn": 13398,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "aa",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "000029acbae101ffffff5634aa",
+      "sender_hex": "29acbae1",
+      "recipient_hex": null
+    },
+    {
+      "name": "maximum identifiers and counter (unsigned)",
+      "game_id": 65534,
+      "match_id": 65535,
+      "turn": 65535,
+      "operation": 0,
+      "attempt": 3,
+      "body_hex": "",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "030003a107bffeffffffffff",
+      "sender_hex": "03a107bf",
+      "recipient_hex": null
+    },
+    {
+      "name": "minimum match ID with an empty TURN (unsigned)",
+      "game_id": 16,
+      "match_id": 1,
+      "turn": 0,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "000003a107bf100001000000",
+      "sender_hex": "03a107bf",
+      "recipient_hex": null
+    },
+    {
+      "name": "experimental acknowledged TURN (unsigned)",
+      "game_id": 65280,
+      "match_id": 22136,
+      "turn": 515,
+      "operation": 0,
+      "attempt": 2,
+      "body_hex": "06",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "020003a107bf00ff7856030206",
+      "sender_hex": "03a107bf",
+      "recipient_hex": null
+    },
+    {
+      "name": "experimental ACK with game-defined body (unsigned)",
+      "game_id": 65280,
+      "match_id": 22136,
+      "turn": 515,
+      "operation": 1,
+      "attempt": 2,
+      "body_hex": "03c0",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "0a0029acbae100ff7856030203c0",
+      "sender_hex": "29acbae1",
+      "recipient_hex": null
+    },
+    {
+      "name": "ACK with game body and CRC-32 digest (unsigned)",
+      "game_id": 65280,
+      "match_id": 22136,
+      "turn": 7,
+      "operation": 1,
+      "attempt": 0,
+      "body_hex": "03c0",
+      "acknowledged_body_hex": "ff02",
+      "ack_digest": 1022594721,
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "1c0029acbae103a107bf00ff7856070003c0a18ef33c",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "reply TURN with digest of previous action (unsigned)",
+      "game_id": 65280,
+      "match_id": 22136,
+      "turn": 8,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "aabb",
+      "acknowledged_body_hex": "ff02",
+      "ack_digest": 1022594721,
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "140029acbae103a107bf00ff78560800aabba18ef33c",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "ACK for empty setup with zero digest (unsigned)",
+      "game_id": 65280,
+      "match_id": 22136,
+      "turn": 0,
+      "operation": 1,
+      "attempt": 0,
+      "body_hex": "",
+      "acknowledged_body_hex": "",
+      "ack_digest": 0,
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "180029acbae100ff7856000000000000",
+      "sender_hex": "29acbae1",
+      "recipient_hex": null
+    },
+    {
+      "name": "ACK with game body and CRC-32 digest (signed)",
+      "game_id": 65280,
+      "match_id": 22136,
+      "turn": 7,
+      "operation": 1,
+      "attempt": 0,
+      "body_hex": "03c0",
+      "acknowledged_body_hex": "ff02",
+      "ack_digest": 1022594721,
+      "signer": "B",
+      "signing_bytes_hex": "3c0029acbae103a107bf00ff7856070003c0a18ef33c",
+      "signature_hex": "8db0af2a60814a37d78c27a287ea5dbb298a7e2b0a6919adbbe73da11bacb34f981758f14f2e4c509a2c7eed69d4120af6b9c7aa26ed79d8ca7eae49d5ecd406",
+      "frame_hex": "3c0029acbae103a107bf00ff7856070003c0a18ef33c8db0af2a60814a37d78c27a287ea5dbb298a7e2b0a6919adbbe73da11bacb34f981758f14f2e4c509a2c7eed69d4120af6b9c7aa26ed79d8ca7eae49d5ecd406",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "reply TURN with digest of previous action (signed)",
+      "game_id": 65280,
+      "match_id": 22136,
+      "turn": 8,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "aabb",
+      "acknowledged_body_hex": "ff02",
+      "ack_digest": 1022594721,
+      "signer": "B",
+      "signing_bytes_hex": "340029acbae103a107bf00ff78560800aabba18ef33c",
+      "signature_hex": "0e28199189e069007d3bd3ae2a4f7bf8f0ad813a9507b095104e8522455ec7b9d874cd015e254d48a5053e7b59179b17bf6dc092ef8a878e02d3f2b19fd8090d",
+      "frame_hex": "340029acbae103a107bf00ff78560800aabba18ef33c0e28199189e069007d3bd3ae2a4f7bf8f0ad813a9507b095104e8522455ec7b9d874cd015e254d48a5053e7b59179b17bf6dc092ef8a878e02d3f2b19fd8090d",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "ACK for empty setup with zero digest (signed)",
+      "game_id": 65280,
+      "match_id": 22136,
+      "turn": 0,
+      "operation": 1,
+      "attempt": 0,
+      "body_hex": "",
+      "acknowledged_body_hex": "",
+      "ack_digest": 0,
+      "signer": "B",
+      "signing_bytes_hex": "380029acbae100ff7856000000000000",
+      "signature_hex": "b173e3f386640d3bb97d011eb17638077a65ae3cb5acd03bf3d4c110d53e6732f8153fd124c4aea09603379eabacc17986da6382debbe55a2f386540774f5501",
+      "frame_hex": "380029acbae100ff7856000000000000b173e3f386640d3bb97d011eb17638077a65ae3cb5acd03bf3d4c110d53e6732f8153fd124c4aea09603379eabacc17986da6382debbe55a2f386540774f5501",
+      "sender_hex": "29acbae1",
+      "recipient_hex": null
+    },
+    {
+      "name": "ACK for the CRC-32/ISO-HDLC check string",
+      "game_id": 65280,
+      "match_id": 22136,
+      "turn": 7,
+      "operation": 1,
+      "attempt": 0,
+      "body_hex": "",
+      "acknowledged_body_hex": "313233343536373839",
+      "ack_digest": 3421780262,
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "1c0029acbae103a107bf00ff785607002639f4cb",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unsupported flags 0x0040",
+      "frame_hex": "400003a107bf00ff78560100"
+    },
+    {
+      "name": "unsupported flags 0x0100",
+      "frame_hex": "000103a107bf00ff78560100"
+    },
+    {
+      "name": "unsupported flags 0x1000",
+      "frame_hex": "001003a107bf00ff78560100"
+    },
+    {
+      "name": "unsupported flags 0x2000",
+      "frame_hex": "002003a107bf00ff78560100"
+    },
+    {
+      "name": "unsupported flags 0xe000",
+      "frame_hex": "00e003a107bf00ff78560100"
+    },
+    {
+      "name": "reserved game zero",
+      "frame_hex": "000003a107bf000078560100"
+    },
+    {
+      "name": "reserved protocol game",
+      "frame_hex": "000003a107bf0f0078560100"
+    },
+    {
+      "name": "reserved game FFFF",
+      "frame_hex": "000003a107bfffff78560100"
+    },
+    {
+      "name": "zero Match ID",
+      "frame_hex": "000003a107bf00ff00000100"
+    },
+    {
+      "name": "initial TURN cannot carry ACK digest",
+      "frame_hex": "100003a107bf00ff7856000000000000"
+    },
+    {
+      "name": "flags 00, missing 1 bytes",
+      "frame_hex": "000003a107bf00ff785601"
+    },
+    {
+      "name": "flags 10, missing 1 bytes",
+      "frame_hex": "100003a107bf00ff78560100000000"
+    },
+    {
+      "name": "flags 10, missing 2 bytes",
+      "frame_hex": "100003a107bf00ff785601000000"
+    },
+    {
+      "name": "flags 10, missing 3 bytes",
+      "frame_hex": "100003a107bf00ff7856010000"
+    },
+    {
+      "name": "flags 10, missing 4 bytes",
+      "frame_hex": "100003a107bf00ff78560100"
+    },
+    {
+      "name": "flags 20, missing 1 bytes",
+      "frame_hex": "200003a107bf00ff7856010026afff20eba7635dcf4597f93194b3a489ea451a73dcc5a6a5ff0bb8ff3c13f934394b5e3eb1dc0d6faffabe00d479832800ec19b3a4f47b06073093517c11"
+    },
+    {
+      "name": "flags 38, missing 1 bytes",
+      "frame_hex": "380003a107bf00ff7856010000000000c9b471fec67f366efc7cfe8b727da70b69e63583de2e511b87afd5b6b8fff6a897c4eef532e6177c4b0fc3bad693d491cf7b9359c2b9f13eff8c6570720d7f"
+    },
+    {
+      "name": "flags 38, missing 2 bytes",
+      "frame_hex": "380003a107bf00ff7856010000000000c9b471fec67f366efc7cfe8b727da70b69e63583de2e511b87afd5b6b8fff6a897c4eef532e6177c4b0fc3bad693d491cf7b9359c2b9f13eff8c6570720d"
+    },
+    {
+      "name": "flags 38, missing 3 bytes",
+      "frame_hex": "380003a107bf00ff7856010000000000c9b471fec67f366efc7cfe8b727da70b69e63583de2e511b87afd5b6b8fff6a897c4eef532e6177c4b0fc3bad693d491cf7b9359c2b9f13eff8c657072"
+    },
+    {
+      "name": "flags 38, missing 4 bytes",
+      "frame_hex": "380003a107bf00ff7856010000000000c9b471fec67f366efc7cfe8b727da70b69e63583de2e511b87afd5b6b8fff6a897c4eef532e6177c4b0fc3bad693d491cf7b9359c2b9f13eff8c6570"
+    },
+    {
+      "name": "flags 04, missing 1 bytes",
+      "frame_hex": "040003a107bf29acbae100ff785601"
+    },
+    {
+      "name": "flags 14, missing 1 bytes",
+      "frame_hex": "140003a107bf29acbae100ff78560100000000"
+    },
+    {
+      "name": "flags 14, missing 2 bytes",
+      "frame_hex": "140003a107bf29acbae100ff785601000000"
+    },
+    {
+      "name": "flags 14, missing 3 bytes",
+      "frame_hex": "140003a107bf29acbae100ff7856010000"
+    },
+    {
+      "name": "flags 14, missing 4 bytes",
+      "frame_hex": "140003a107bf29acbae100ff78560100"
+    },
+    {
+      "name": "flags 24, missing 1 bytes",
+      "frame_hex": "240003a107bf29acbae100ff7856010032c1823a48c25d5ee769f194bcd043914b9389cb3e6e967735a16d762ce7d591b27f1b3de9f150fa963d17473f9d0b1063d302edfd786e9e1db9a67e3adb29"
+    },
+    {
+      "name": "flags 3c, missing 1 bytes",
+      "frame_hex": "3c0003a107bf29acbae100ff78560100000000007bd8e36bf47698dde6b3904f448d0b9e0d4746ee259442bd9f837317651b018a5a11ca3cc94f5aae610038a52e3a0ed81c751c03f4b396e9edf769eee47d36"
+    },
+    {
+      "name": "flags 3c, missing 2 bytes",
+      "frame_hex": "3c0003a107bf29acbae100ff78560100000000007bd8e36bf47698dde6b3904f448d0b9e0d4746ee259442bd9f837317651b018a5a11ca3cc94f5aae610038a52e3a0ed81c751c03f4b396e9edf769eee47d"
+    },
+    {
+      "name": "flags 3c, missing 3 bytes",
+      "frame_hex": "3c0003a107bf29acbae100ff78560100000000007bd8e36bf47698dde6b3904f448d0b9e0d4746ee259442bd9f837317651b018a5a11ca3cc94f5aae610038a52e3a0ed81c751c03f4b396e9edf769eee4"
+    },
+    {
+      "name": "flags 3c, missing 4 bytes",
+      "frame_hex": "3c0003a107bf29acbae100ff78560100000000007bd8e36bf47698dde6b3904f448d0b9e0d4746ee259442bd9f837317651b018a5a11ca3cc94f5aae610038a52e3a0ed81c751c03f4b396e9edf769ee"
+    }
+  ],
+  "invalid_signatures": [
+    {
+      "name": "incorrect signature trailer",
+      "frame_hex": "200029acbae101ffffff5634aa713823cb9782069de726456f65d3726df99f2cffa1976de0639803cb87cebd61ad43f67e67b19add98f3bff32000c671b60190f5864b0b008d2ad017b1dc1b0a",
+      "expected_signer": "B"
+    },
+    {
+      "name": "valid signature for another key",
+      "frame_hex": "200029acbae101ffffff5634aa713823cb9782069de726456f65d3726df99f2cffa1976de0639803cb87cebd61ad43f67e67b19add98f3bff32000c671b60190f5864b0b008d2ad017b1dc1b0b",
+      "expected_signer": "A"
+    },
+    {
+      "name": "sender byte 0 altered",
+      "frame_hex": "200028acbae101ffffff5634aa713823cb9782069de726456f65d3726df99f2cffa1976de0639803cb87cebd61ad43f67e67b19add98f3bff32000c671b60190f5864b0b008d2ad017b1dc1b0b",
+      "expected_signer": "B"
+    },
+    {
+      "name": "sender byte 1 altered",
+      "frame_hex": "200029adbae101ffffff5634aa713823cb9782069de726456f65d3726df99f2cffa1976de0639803cb87cebd61ad43f67e67b19add98f3bff32000c671b60190f5864b0b008d2ad017b1dc1b0b",
+      "expected_signer": "B"
+    },
+    {
+      "name": "sender byte 2 altered",
+      "frame_hex": "200029acbbe101ffffff5634aa713823cb9782069de726456f65d3726df99f2cffa1976de0639803cb87cebd61ad43f67e67b19add98f3bff32000c671b60190f5864b0b008d2ad017b1dc1b0b",
+      "expected_signer": "B"
+    },
+    {
+      "name": "sender byte 3 altered",
+      "frame_hex": "200029acbae001ffffff5634aa713823cb9782069de726456f65d3726df99f2cffa1976de0639803cb87cebd61ad43f67e67b19add98f3bff32000c671b60190f5864b0b008d2ad017b1dc1b0b",
+      "expected_signer": "B"
+    },
+    {
+      "name": "ACK digest byte 0 altered",
+      "frame_hex": "3c0029acbae103a107bf00ff7856070003c0a08ef33c8db0af2a60814a37d78c27a287ea5dbb298a7e2b0a6919adbbe73da11bacb34f981758f14f2e4c509a2c7eed69d4120af6b9c7aa26ed79d8ca7eae49d5ecd406",
+      "expected_signer": "B"
+    },
+    {
+      "name": "ACK digest byte 1 altered",
+      "frame_hex": "3c0029acbae103a107bf00ff7856070003c0a18ff33c8db0af2a60814a37d78c27a287ea5dbb298a7e2b0a6919adbbe73da11bacb34f981758f14f2e4c509a2c7eed69d4120af6b9c7aa26ed79d8ca7eae49d5ecd406",
+      "expected_signer": "B"
+    },
+    {
+      "name": "ACK digest byte 2 altered",
+      "frame_hex": "3c0029acbae103a107bf00ff7856070003c0a18ef23c8db0af2a60814a37d78c27a287ea5dbb298a7e2b0a6919adbbe73da11bacb34f981758f14f2e4c509a2c7eed69d4120af6b9c7aa26ed79d8ca7eae49d5ecd406",
+      "expected_signer": "B"
+    },
+    {
+      "name": "ACK digest byte 3 altered",
+      "frame_hex": "3c0029acbae103a107bf00ff7856070003c0a18ef33d8db0af2a60814a37d78c27a287ea5dbb298a7e2b0a6919adbbe73da11bacb34f981758f14f2e4c509a2c7eed69d4120af6b9c7aa26ed79d8ca7eae49d5ecd406",
+      "expected_signer": "B"
+    },
+    {
+      "name": "ACK recipient altered",
+      "frame_hex": "3c0029acbae102a107bf00ff7856070003c0a18ef33c8db0af2a60814a37d78c27a287ea5dbb298a7e2b0a6919adbbe73da11bacb34f981758f14f2e4c509a2c7eed69d4120af6b9c7aa26ed79d8ca7eae49d5ecd406",
+      "expected_signer": "B"
+    },
+    {
+      "name": "ACK recipient removed",
+      "frame_hex": "380029acbae100ff7856070003c0a18ef33c8db0af2a60814a37d78c27a287ea5dbb298a7e2b0a6919adbbe73da11bacb34f981758f14f2e4c509a2c7eed69d4120af6b9c7aa26ed79d8ca7eae49d5ecd406",
+      "expected_signer": "B"
+    },
+    {
+      "name": "TURN digest byte 0 altered",
+      "frame_hex": "340029acbae103a107bf00ff78560800aabba08ef33c0e28199189e069007d3bd3ae2a4f7bf8f0ad813a9507b095104e8522455ec7b9d874cd015e254d48a5053e7b59179b17bf6dc092ef8a878e02d3f2b19fd8090d",
+      "expected_signer": "B"
+    },
+    {
+      "name": "TURN digest byte 1 altered",
+      "frame_hex": "340029acbae103a107bf00ff78560800aabba18ff33c0e28199189e069007d3bd3ae2a4f7bf8f0ad813a9507b095104e8522455ec7b9d874cd015e254d48a5053e7b59179b17bf6dc092ef8a878e02d3f2b19fd8090d",
+      "expected_signer": "B"
+    },
+    {
+      "name": "TURN digest byte 2 altered",
+      "frame_hex": "340029acbae103a107bf00ff78560800aabba18ef23c0e28199189e069007d3bd3ae2a4f7bf8f0ad813a9507b095104e8522455ec7b9d874cd015e254d48a5053e7b59179b17bf6dc092ef8a878e02d3f2b19fd8090d",
+      "expected_signer": "B"
+    },
+    {
+      "name": "TURN digest byte 3 altered",
+      "frame_hex": "340029acbae103a107bf00ff78560800aabba18ef33d0e28199189e069007d3bd3ae2a4f7bf8f0ad813a9507b095104e8522455ec7b9d874cd015e254d48a5053e7b59179b17bf6dc092ef8a878e02d3f2b19fd8090d",
+      "expected_signer": "B"
+    },
+    {
+      "name": "TURN recipient altered",
+      "frame_hex": "340029acbae102a107bf00ff78560800aabba18ef33c0e28199189e069007d3bd3ae2a4f7bf8f0ad813a9507b095104e8522455ec7b9d874cd015e254d48a5053e7b59179b17bf6dc092ef8a878e02d3f2b19fd8090d",
+      "expected_signer": "B"
+    },
+    {
+      "name": "TURN recipient removed",
+      "frame_hex": "300029acbae100ff78560800aabba18ef33c0e28199189e069007d3bd3ae2a4f7bf8f0ad813a9507b095104e8522455ec7b9d874cd015e254d48a5053e7b59179b17bf6dc092ef8a878e02d3f2b19fd8090d",
+      "expected_signer": "B"
+    }
+  ]
+}

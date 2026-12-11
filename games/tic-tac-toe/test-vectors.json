@@ -1,0 +1,455 @@
+{
+  "wire_version": 0,
+  "game_id": 16,
+  "match_id": 22136,
+  "auth": {
+    "public_keys": {
+      "X": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "O": "29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7"
+    }
+  },
+  "valid": [
+    {
+      "name": "directed initialisation",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 0,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "",
+      "signer": "X",
+      "signing_bytes_hex": "240003a107bf29acbae1100078560000",
+      "signature_hex": "9feed97b0f22e37fe54ec6057ea1388e6abf1f9e26ffd13d46d5ffce0c51633a4961265b1b5e1213e34901ff7dbd2317ef8320bab503cdfcc29d0244fccbd80e",
+      "frame_hex": "240003a107bf29acbae11000785600009feed97b0f22e37fe54ec6057ea1388e6abf1f9e26ffd13d46d5ffce0c51633a4961265b1b5e1213e34901ff7dbd2317ef8320bab503cdfcc29d0244fccbd80e",
+      "sender_hex": "03a107bf",
+      "recipient_hex": "29acbae1"
+    },
+    {
+      "name": "initialisation ACK",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 0,
+      "operation": 1,
+      "attempt": 0,
+      "body_hex": "",
+      "signer": "O",
+      "signing_bytes_hex": "2c0029acbae103a107bf100078560000",
+      "signature_hex": "27918b11c87d3de96c6e9a7f386e357670b20f172cec2844bf126bcbd4f71ff51e1139b6ec30134587756c0ef4848a0cd8058823dacf3b9f143a8425aba0260c",
+      "frame_hex": "2c0029acbae103a107bf10007856000027918b11c87d3de96c6e9a7f386e357670b20f172cec2844bf126bcbd4f71ff51e1139b6ec30134587756c0ef4848a0cd8058823dacf3b9f143a8425aba0260c",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "X plays centre",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 1,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "04",
+      "signer": "X",
+      "signing_bytes_hex": "240003a107bf29acbae110007856010004",
+      "signature_hex": "596bf8da47df834c7200bc63778e09a7d872fd2d51b9a81b9896d8a90f6bc04c782fbe3aca8f8de10674d00bc063bc079a35945d9b6d8808e9128cb44d56f907",
+      "frame_hex": "240003a107bf29acbae110007856010004596bf8da47df834c7200bc63778e09a7d872fd2d51b9a81b9896d8a90f6bc04c782fbe3aca8f8de10674d00bc063bc079a35945d9b6d8808e9128cb44d56f907",
+      "sender_hex": "03a107bf",
+      "recipient_hex": "29acbae1"
+    },
+    {
+      "name": "X retries centre",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 1,
+      "operation": 0,
+      "attempt": 1,
+      "body_hex": "04",
+      "signer": "X",
+      "signing_bytes_hex": "250003a107bf29acbae110007856010004",
+      "signature_hex": "c114248bd010869997fa021571499150c401ef2d21e9435f3967014186ee95e2f372ef1b36382e8a1cf1a7f5db59b40e6308de0e74212116bde6831555908104",
+      "frame_hex": "250003a107bf29acbae110007856010004c114248bd010869997fa021571499150c401ef2d21e9435f3967014186ee95e2f372ef1b36382e8a1cf1a7f5db59b40e6308de0e74212116bde6831555908104",
+      "sender_hex": "03a107bf",
+      "recipient_hex": "29acbae1"
+    },
+    {
+      "name": "O ACKs the retry",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 1,
+      "operation": 1,
+      "attempt": 1,
+      "body_hex": "",
+      "signer": "O",
+      "signing_bytes_hex": "2d0029acbae103a107bf100078560100",
+      "signature_hex": "b8b6ed5749cc8a80d95e96ca8ca565afaa55950e0ec4218b0a47e45c4f3dae0d05a4fa5e28b0d721876b89cb83fc94f3079d46d96c3c8b0dcab5125f9134f404",
+      "frame_hex": "2d0029acbae103a107bf100078560100b8b6ed5749cc8a80d95e96ca8ca565afaa55950e0ec4218b0a47e45c4f3dae0d05a4fa5e28b0d721876b89cb83fc94f3079d46d96c3c8b0dcab5125f9134f404",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "O plays top-left and implicitly ACKs centre",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 2,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "00",
+      "signer": "O",
+      "signing_bytes_hex": "240029acbae103a107bf10007856020000",
+      "signature_hex": "c4240dbcbff09bb395989ba0db2a74021c3f36607a66a7342dda7634259f012431bc8fbc96cfbf72a05c2d46c0c12c4d485f748876632584200f79617cd1310b",
+      "frame_hex": "240029acbae103a107bf10007856020000c4240dbcbff09bb395989ba0db2a74021c3f36607a66a7342dda7634259f012431bc8fbc96cfbf72a05c2d46c0c12c4d485f748876632584200f79617cd1310b",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "directed initialisation (unsigned)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 0,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "040003a107bf29acbae1100078560000",
+      "sender_hex": "03a107bf",
+      "recipient_hex": "29acbae1"
+    },
+    {
+      "name": "initialisation ACK (unsigned)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 0,
+      "operation": 1,
+      "attempt": 0,
+      "body_hex": "",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "0c0029acbae103a107bf100078560000",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "X plays centre (unsigned)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 1,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "04",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "040003a107bf29acbae110007856010004",
+      "sender_hex": "03a107bf",
+      "recipient_hex": "29acbae1"
+    },
+    {
+      "name": "X retries centre (unsigned)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 1,
+      "operation": 0,
+      "attempt": 1,
+      "body_hex": "04",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "050003a107bf29acbae110007856010004",
+      "sender_hex": "03a107bf",
+      "recipient_hex": "29acbae1"
+    },
+    {
+      "name": "O ACKs the retry (unsigned)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 1,
+      "operation": 1,
+      "attempt": 1,
+      "body_hex": "",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "0d0029acbae103a107bf100078560100",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "O plays top-left and implicitly ACKs centre (unsigned)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 2,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "00",
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "040029acbae103a107bf10007856020000",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "O ACKs setup with digest (unsigned)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 0,
+      "operation": 1,
+      "attempt": 0,
+      "body_hex": "",
+      "acknowledged_body_hex": "",
+      "ack_digest": 0,
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "1c0029acbae103a107bf10007856000000000000",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "O ACKs centre with digest (unsigned)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 1,
+      "operation": 1,
+      "attempt": 0,
+      "body_hex": "",
+      "acknowledged_body_hex": "04",
+      "ack_digest": 3580832660,
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "1c0029acbae103a107bf100078560100942b6fd5",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "O plays top-left and includes the centre digest (unsigned)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 2,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "00",
+      "acknowledged_body_hex": "04",
+      "ack_digest": 3580832660,
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "140029acbae103a107bf10007856020000942b6fd5",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "X ACKs top-left with digest (unsigned)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 2,
+      "operation": 1,
+      "attempt": 0,
+      "body_hex": "",
+      "acknowledged_body_hex": "00",
+      "ack_digest": 3523407757,
+      "signer": null,
+      "signing_bytes_hex": null,
+      "signature_hex": "",
+      "frame_hex": "1c0003a107bf29acbae11000785602008def02d2",
+      "sender_hex": "03a107bf",
+      "recipient_hex": "29acbae1"
+    },
+    {
+      "name": "O ACKs setup with digest (signed)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 0,
+      "operation": 1,
+      "attempt": 0,
+      "body_hex": "",
+      "acknowledged_body_hex": "",
+      "ack_digest": 0,
+      "signer": "O",
+      "signing_bytes_hex": "3c0029acbae103a107bf10007856000000000000",
+      "signature_hex": "6fc6f2797aba0e5c8c6fc66a7c9d63d2cfc8be665a265cdfeca421a60db786f1ac6b98005be05870a07dcee0ee6c45bc44aa158aa51ef289e3f7b7b8ee399309",
+      "frame_hex": "3c0029acbae103a107bf100078560000000000006fc6f2797aba0e5c8c6fc66a7c9d63d2cfc8be665a265cdfeca421a60db786f1ac6b98005be05870a07dcee0ee6c45bc44aa158aa51ef289e3f7b7b8ee399309",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "O ACKs centre with digest (signed)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 1,
+      "operation": 1,
+      "attempt": 0,
+      "body_hex": "",
+      "acknowledged_body_hex": "04",
+      "ack_digest": 3580832660,
+      "signer": "O",
+      "signing_bytes_hex": "3c0029acbae103a107bf100078560100942b6fd5",
+      "signature_hex": "77f6d460e12eaf7af990b26b0db050a7558bc179ec214d4b62cc840c73efdf792909ca8b265f1c6232ca74344d669b2a1e5a9742c92c2143be1f84b0be58c503",
+      "frame_hex": "3c0029acbae103a107bf100078560100942b6fd577f6d460e12eaf7af990b26b0db050a7558bc179ec214d4b62cc840c73efdf792909ca8b265f1c6232ca74344d669b2a1e5a9742c92c2143be1f84b0be58c503",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "O plays top-left and includes the centre digest (signed)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 2,
+      "operation": 0,
+      "attempt": 0,
+      "body_hex": "00",
+      "acknowledged_body_hex": "04",
+      "ack_digest": 3580832660,
+      "signer": "O",
+      "signing_bytes_hex": "340029acbae103a107bf10007856020000942b6fd5",
+      "signature_hex": "2999036006c278da1f6c4711db5bb40888b5a8c50ffb0f16aacfad2c6fc1cc9e2dec12846910e8950adb7c5ffceb54f8e091f7af3b031cda078ece8f6a2b6d01",
+      "frame_hex": "340029acbae103a107bf10007856020000942b6fd52999036006c278da1f6c4711db5bb40888b5a8c50ffb0f16aacfad2c6fc1cc9e2dec12846910e8950adb7c5ffceb54f8e091f7af3b031cda078ece8f6a2b6d01",
+      "sender_hex": "29acbae1",
+      "recipient_hex": "03a107bf"
+    },
+    {
+      "name": "X ACKs top-left with digest (signed)",
+      "game_id": 16,
+      "match_id": 22136,
+      "turn": 2,
+      "operation": 1,
+      "attempt": 0,
+      "body_hex": "",
+      "acknowledged_body_hex": "00",
+      "ack_digest": 3523407757,
+      "signer": "X",
+      "signing_bytes_hex": "3c0003a107bf29acbae11000785602008def02d2",
+      "signature_hex": "ea43fc2f9c28737e60acdc64b1261519b40c86e3e35ee0d20876444fddf1fec90a861c0916335b45b9e11b00ef95a222921506d3fff9f35734ff551a27dc7100",
+      "frame_hex": "3c0003a107bf29acbae11000785602008def02d2ea43fc2f9c28737e60acdc64b1261519b40c86e3e35ee0d20876444fddf1fec90a861c0916335b45b9e11b00ef95a222921506d3fff9f35734ff551a27dc7100",
+      "sender_hex": "03a107bf",
+      "recipient_hex": "29acbae1"
+    }
+  ],
+  "matches": [
+    {
+      "name": "X wins the middle row",
+      "cells": [
+        4,
+        0,
+        3,
+        1,
+        5
+      ],
+      "board": "OO.XXX...",
+      "result": "X"
+    },
+    {
+      "name": "O wins the middle row",
+      "cells": [
+        0,
+        3,
+        1,
+        4,
+        8,
+        5
+      ],
+      "board": "XX.OOO..X",
+      "result": "O"
+    },
+    {
+      "name": "draw",
+      "cells": [
+        0,
+        1,
+        2,
+        4,
+        3,
+        5,
+        7,
+        6,
+        8
+      ],
+      "board": "XOXXOOOXX",
+      "result": "draw"
+    }
+  ],
+  "spectator_trace": [
+    {
+      "frame_hex": "240003a107bf29acbae110007856010004596bf8da47df834c7200bc63778e09a7d872fd2d51b9a81b9896d8a90f6bc04c782fbe3aca8f8de10674d00bc063bc079a35945d9b6d8808e9128cb44d56f907",
+      "status": "ignored",
+      "board": ".........",
+      "next_turn": 0
+    },
+    {
+      "frame_hex": "240003a107bf29acbae11000785600009feed97b0f22e37fe54ec6057ea1388e6abf1f9e26ffd13d46d5ffce0c51633a4961265b1b5e1213e34901ff7dbd2317ef8320bab503cdfcc29d0244fccbd80e",
+      "status": "processed",
+      "board": ".........",
+      "next_turn": 1
+    },
+    {
+      "frame_hex": "240003a107bf29acbae11000785601000951d7e0eafe69a009e5ca0a7a4613f96373e6a032340582978370aee109a1a0681f2315b2db098649a0bd79f4c8005d6164343e05764b340ff133e2623e710602",
+      "status": "ignored",
+      "board": ".........",
+      "next_turn": 1
+    },
+    {
+      "frame_hex": "240003a107bf29acbae110007856010004596bf8da47df834c7200bc63778e09a7d872fd2d51b9a81b9896d8a90f6bc04c782fbe3aca8f8de10674d00bc063bc079a35945d9b6d8808e9128cb44d56f907",
+      "status": "processed",
+      "board": "....X....",
+      "next_turn": 2
+    },
+    {
+      "frame_hex": "250003a107bf29acbae110007856010004c114248bd010869997fa021571499150c401ef2d21e9435f3967014186ee95e2f372ef1b36382e8a1cf1a7f5db59b40e6308de0e74212116bde6831555908104",
+      "status": "processed",
+      "board": "....X....",
+      "next_turn": 2
+    },
+    {
+      "frame_hex": "240003a107bf29acbae110007856010003d7e09a2028ceea926bbd90101252e64218f0fac3ae2b2a4e849b1b432ddc4999ec9acb63227e4585320c30836cbef388cc6c2cfde2b576ecf9b300d72301d40e",
+      "status": "conflict",
+      "board": "....X....",
+      "next_turn": 2
+    },
+    {
+      "frame_hex": "240029acbae103a107bf1000785602000421f6b1c8e3a106ca18683885966b64fe39041c32dd25994ba6ba949f6f6bea36215b344d0c09dd404b1f4a9c0afab136575c7b1c7e655a4aedba6a57f8c46202",
+      "status": "ignored",
+      "board": "....X....",
+      "next_turn": 2
+    },
+    {
+      "frame_hex": "240029acbae103a107bf10007856020000c4240dbcbff09bb395989ba0db2a74021c3f36607a66a7342dda7634259f012431bc8fbc96cfbf72a05c2d46c0c12c4d485f748876632584200f79617cd1310b",
+      "status": "processed",
+      "board": "O...X....",
+      "next_turn": 3
+    }
+  ],
+  "reply_sequence": [
+    {
+      "sender": "X",
+      "effect": "TURN",
+      "frame_hex": "040003a107bf29acbae110007856010004"
+    },
+    {
+      "sender": "O",
+      "effect": "TURN+ACK",
+      "frame_hex": "240029acbae103a107bf10007856020000c4240dbcbff09bb395989ba0db2a74021c3f36607a66a7342dda7634259f012431bc8fbc96cfbf72a05c2d46c0c12c4d485f748876632584200f79617cd1310b"
+    },
+    {
+      "sender": "X",
+      "effect": "TURN+ACK",
+      "frame_hex": "040003a107bf29acbae110007856030003"
+    },
+    {
+      "sender": "O",
+      "effect": "ACK",
+      "frame_hex": "2c0029acbae103a107bf100078560300d72e77871141b16ac0eb493559ccacfaf889a1460d271ec950e2663f35d5ee25e126b04e4d4a8d35f9812e52309b926af431b42afb77191ffdfd0cd99bc34806"
+    },
+    {
+      "sender": "O",
+      "effect": "TURN",
+      "frame_hex": "240029acbae103a107bf10007856040001c3b311bac5afaa0d64849569c966c52333944b65f352f20592829018bdc5410202e50fb2ff35f8684992f1fb3b03dfef2c92a4ceb824fb23561b613b59114e04"
+    }
+  ],
+  "open_match": {
+    "invitation": "200029acbae11000785600003372056ff7ed539aadbaea522f8f52dd3f95630bf9cff0f513642f128dcfaab2cebf9c05e1e95e1867849ec53b1b27a2fee473902203e59b5d17dd70cd1feb09",
+    "join_turn": "340003a107bf29acbae11000785601000400000000b01fa741c4de2937e9d68ac38157c1ca1db7610d8125d0e9e24ace4b7a79fe71d1aceaee187cc8a226cb01f31be0ce64ed54cdfdb9cfe61cda934e581d557d00",
+    "selection_ack": "3c0029acbae103a107bf100078560100942b6fd577f6d460e12eaf7af990b26b0db050a7558bc179ec214d4b62cc840c73efdf792909ca8b265f1c6232ca74344d669b2a1e5a9742c92c2143be1f84b0be58c503",
+    "next_turn": "340029acbae103a107bf10007856020000942b6fd52999036006c278da1f6c4711db5bb40888b5a8c50ffb0f16aacfad2c6fc1cc9e2dec12846910e8950adb7c5ffceb54f8e091f7af3b031cda078ece8f6a2b6d01"
+  }
+}

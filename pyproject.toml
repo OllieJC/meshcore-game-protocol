@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meshcore-game-protocol"
+version = "0.0.1"
+classifiers = ["Development Status :: 3 - Alpha"]
+description = "Game-independent MeshCore Game Protocol codec and datagram transports"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.optional-dependencies]
+test = ["cryptography>=41"]
+companion = ["pyserial>=3.5,<4"]
+
+[project.urls]
+Repository = "https://github.com/OllieJC/meshcore-game-protocol"
+
+[tool.setuptools]
+package-dir = {"" = "protocol/python"}
+packages = ["mcgp"]
