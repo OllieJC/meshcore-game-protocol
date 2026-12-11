@@ -21,8 +21,8 @@ class GameTests(unittest.TestCase):
         cls.exe = compile_driver(GAME, tmp.name)
 
     @contextmanager
-    def peer(self, role, mode="plain", digest=False):
-        with subprocess.Popen([self.exe, role, str(MID), mode, KEYS["X"], KEYS["O"], str(int(digest))],
+    def peer(self, role, mode="plain", digest=False, *, o_key=KEYS["O"]):
+        with subprocess.Popen([self.exe, role, str(MID), mode, KEYS["X"], o_key, str(int(digest))],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
             def command(line):
                 proc.stdin.write(line + "\n")
@@ -43,6 +43,22 @@ class GameTests(unittest.TestCase):
                 self.assertEqual(spectator("receive " + raw), row["status"])
                 self.assertEqual(spectator("state"), f"{row['board']} {row['next_turn']} 0")
                 self.assertEqual(spectator("ack " + raw), "-")
+
+    def test_colliding_player_prefixes(self):
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from mcgp.protocol import Frame
+
+        x_key = bytes.fromhex(KEYS["X"])
+        o_key = x_key[:-1] + bytes([x_key[-1] ^ 0x80])
+        signer = Ed25519PrivateKey.from_private_bytes(bytes(range(32))).sign
+        with self.peer("S", o_key=o_key.hex()) as spectator:
+            setup = Frame(0x0010, MID, 0, sender=x_key[:4])
+            self.assertEqual(spectator("receive " + setup.encode().hex()), "ignored")
+            for number, body, expected in ((0, b"", "processed"), (1, b"\x04", "processed"),
+                                           (2, b"\x00", "ignored")):
+                frame = Frame(0x0010, MID, number, body, sender=x_key[:4]).sign(signer)
+                self.assertEqual(spectator("receive " + frame.encode().hex()), expected)
+            self.assertEqual(spectator("state"), "....X.... 2 0")
 
     def test_standalone_vectors(self):
         for mode in ("plain", "signed"):
@@ -74,7 +90,7 @@ class GameTests(unittest.TestCase):
                 if row["effect"] == "ACK":
                     sent = sender("ack " + last_turn)
                 else:
-                    sent = sender(f"play {raw[10]} {int(bool(raw[0] & 4))}")
+                    sent = sender(f"play {raw[14]} {int(bool(raw[0] & 4))}")
                     last_turn = sent
                 self.assertEqual(sent, row["frame_hex"])
                 self.assertEqual(receiver("receive " + sent), "processed")

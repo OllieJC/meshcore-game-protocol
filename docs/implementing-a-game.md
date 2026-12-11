@@ -11,13 +11,13 @@ MCGP sends a small game action over a MeshCore channel. MeshCore delivers datagr
 
 ## Send one packet
 
-Choose a fresh non-zero random 32-bit Match ID and agree the channel, game and roles with the other players. Encode the 10-byte header, then your game body. The turn number occupies three little-endian bytes. TURN 0 sets up the match and TURN 1 is the first action.
+Choose a fresh non-zero random 32-bit Match ID and agree the channel, game and roles with the other players. Encode the 14-byte header, then your game body. For every TURN or ACK, copy the first four bytes of your MeshCore public key directly after flags, in their original order. The turn number occupies three little-endian bytes. TURN 0 sets up the match and TURN 1 is the first action.
 
 Here a player sends action byte `04` in an experimental game (`0xFF20`) and requests confirmation.
 
 ```text
-04 | 20 ff | 78 56 34 12 | 01 00 00 | 04
- A   game       match         turn    action
+04    | 03 a1 07 bf | 20 ff | 78 56 34 12 | 01 00 00 | 04
+flags | sender      | game  | match       | turn     | action
 ```
 
 **To include an ACK digest**, set `0x10` and compute CRC-32/ISO-HDLC over the accepted TURN’s game body. The single action byte `04` above gives `0xD56F2B94`. Append `94 2b 6f d5` after your own game body. On a standalone ACK it refers to the numbered TURN. On a reply TURN it refers to the preceding TURN.
@@ -26,10 +26,10 @@ Here a player sends action byte `04` in an experimental game (`0xFF20`) and requ
 
 ## Receive a reply
 
-- Check the frame length, flags, channel, game and match. Find the expected player using the game rules. With the signing bit set, verify the last 64 bytes against the preceding bytes. Reject a missing required signature, an invalid signature or an unknown signer. A UI can show **verified signature** or **unsigned** on accepted replies.
+- Check the frame length, flags, channel, game and match. Use the sender prefix to look up candidate contacts, then use the game rules to determine which full keys are authorised. With the signing bit set, accept only if exactly one such key verifies the last 64 bytes against all preceding bytes. An unsigned prefix can be copied by anyone. Reject a missing required signature, an invalid signature or an unknown signer. A UI can show **verified signature** or **unsigned** on accepted replies.
 - If `0x10` is set, read the four bytes immediately before the signature (or at the end of the packet when unsigned) as a little-endian integer. Compare it with CRC-32/ISO-HDLC of the referenced TURN’s game body. Discard the entire reply on a mismatch.
 - For a TURN, check the sequence and validate the action against the current state. Commit it once. The immediately following legal opponent move can confirm your pending move when the game specifies that rule.
-- If the move asks for confirmation and your next move can acknowledge it, start a three-minute timer. Sending your move cancels the timer. If it expires, automatically send a separate ACK with the same game, match, turn and attempt. Its request bit is clear. A spectator always stays silent.
+- If the move asks for confirmation and your next move can acknowledge it, start a three-minute timer. Sending your move cancels the timer. If it expires, automatically send a separate ACK with the same game, match, turn and attempt. Use your own sender prefix and clear the request bit. A spectator always stays silent.
 - For an ACK, check its responder, body and reference to a pending local attempt. Update delivery status. The board and turn order stay the same. [Example of a five-packet exchange](reliability.md)
 
 ## Recover after loss

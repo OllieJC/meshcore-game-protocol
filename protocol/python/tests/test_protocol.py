@@ -7,15 +7,38 @@ from cryptography.exceptions import InvalidSignature
 
 from mcgp.protocol import Frame, MAX_BODY, MAX_FRAME, MAX_MATCH_ID, MAX_TURN, Operation
 from mcgp.protocol import MIN_FRAME, MAX_SIGNED_BODY, SIGNATURE_SIZE, SIGNED, ProtocolError, WIRE_VERSION
-from mcgp.protocol import ACK_DIGEST, new_match_id, payload_digest
+from mcgp.protocol import ACK_DIGEST, new_match_id, payload_digest, sender_prefix
 
 from wire_fixtures import PRIVATE_KEYS, PUBLIC_KEYS, seal
 
 VECTORS = Path(__file__).resolve().parents[2] / "test-vectors.json"
 MID = 0x12345678
+A = PUBLIC_KEYS["A"][:4]
+B = PUBLIC_KEYS["B"][:4]
 
 
 class CodecTests(unittest.TestCase):
+    def test_sender_is_four_raw_key_bytes_on_every_packet(self):
+        key = bytes.fromhex("00fe0180") + bytes(range(28))
+        prefix = sender_prefix(key)
+        self.assertEqual(prefix, key[:4])
+        move = Frame(0x1234, MID, 0x010203, sender=prefix, ack_requested=True)
+        self.assertEqual(move.encode().hex(), "0400fe0180341278563412030201")
+        self.assertEqual(Frame.decode(move.encode()).sender, prefix)
+        self.assertEqual(move.retry(1).sender, prefix)
+        self.assertEqual(move.ack(sender=B).sender, B)
+        self.assertEqual(Frame.decode(move.ack(sender=bytes(4)).encode()).sender, bytes(4))
+        with self.assertRaises(TypeError):
+            Frame(0x1234, MID, 0)
+        with self.assertRaises(TypeError):
+            move.ack()
+        for invalid in (None, bytes(3), bytes(5), bytearray(4), 0):
+            with self.subTest(invalid=invalid), self.assertRaises(ProtocolError):
+                Frame(0x1234, MID, 0, sender=invalid)
+        for invalid in (bytes(31), bytes(33), bytearray(32)):
+            with self.subTest(invalid=invalid), self.assertRaises(ProtocolError):
+                sender_prefix(invalid)
+
     def test_published_vectors(self):
         vectors = json.loads(VECTORS.read_text(encoding="utf-8"))
         self.assertEqual(vectors["wire_version"], WIRE_VERSION)
@@ -28,11 +51,13 @@ class CodecTests(unittest.TestCase):
                     bytes.fromhex(vector["body_hex"]), Operation(vector["operation"]),
                     vector["ack_requested"], vector["attempt"],
                     bytes.fromhex(vector["signature_hex"]), vector.get("ack_digest"),
+                    sender=bytes.fromhex(vector["sender_hex"]),
                 )
                 if frame.ack_digest is not None:
                     body = bytes.fromhex(vector["acknowledged_body_hex"])
                     self.assertEqual(payload_digest(body), frame.ack_digest)
                 if frame.signature:
+                    self.assertEqual(frame.sender, sender_prefix(PUBLIC_KEYS[vector['signer']]))
                     self.assertEqual(frame.signing_bytes().hex(), vector["signing_bytes_hex"])
                     self.assertEqual(frame.encode()[:-64], frame.signing_bytes())
                     self.assertEqual(seal(frame, vector["signer"]), frame)
@@ -54,7 +79,7 @@ class CodecTests(unittest.TestCase):
 
     def test_only_the_flag_selects_the_trailer(self):
         body = bytes(range(64))
-        frame = Frame(0xFF00, MID, 0, body)
+        frame = Frame(0xFF00, MID, 0, body, sender=A)
         self.assertEqual(Frame.decode(frame.encode()).body, body)
         signed = seal(frame, "A")
         self.assertEqual(Frame.decode(signed.encode()).body, body)
@@ -63,7 +88,7 @@ class CodecTests(unittest.TestCase):
                 frame.sign(lambda message: invalid)
 
     def test_all_flag_bytes(self):
-        base = Frame(0xFF00, MID, 2).encode()
+        base = Frame(0xFF00, MID, 2, sender=A).encode()
         valid = {bit | low for bit in (0, ACK_DIGEST, SIGNED, SIGNED | ACK_DIGEST)
                  for low in (0, 4, 5, 6, 7, 8, 9, 10, 11)}
         for flags in range(256):
@@ -85,34 +110,34 @@ class CodecTests(unittest.TestCase):
         for game_id in (0x0010, 0x0019, 0x001A, 0xFEFF, 0xFF00, 0xFFFE):
             for match_id in (1, MAX_MATCH_ID):
                 for turn in (0, 1, 255, 256, 65535, 65536, MAX_TURN):
-                    frame = Frame(game_id, match_id, turn, signature=bytes(SIGNATURE_SIZE))
+                    frame = Frame(game_id, match_id, turn, signature=bytes(SIGNATURE_SIZE), sender=A)
                     self.assertEqual(Frame.decode(frame.encode()), frame)
         for game_id in (*range(16), -1, 65535, 65536, True, "16", 16.0):
             with self.subTest(game_id=game_id), self.assertRaises(ProtocolError):
-                Frame(game_id, MID, 0)
+                Frame(game_id, MID, 0, sender=A)
         for match_id in (-1, 0, MAX_MATCH_ID + 1, True, 1.0):
             with self.subTest(match_id=match_id), self.assertRaises(ProtocolError):
-                Frame(16, match_id, 0)
+                Frame(16, match_id, 0, sender=A)
         for turn in (-1, MAX_TURN + 1, False, 0.0):
             with self.subTest(turn=turn), self.assertRaises(ProtocolError):
-                Frame(16, MID, turn)
+                Frame(16, MID, turn, sender=A)
         for kwargs in ({"attempt": -1}, {"attempt": 4}, {"attempt": True},
                        {"operation": 0}, {"ack_requested": 1}, {"body": bytearray()},
                        {"signature": b"x" * 63}, {"signature": b"x" * 65}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ProtocolError):
-                Frame(16, MID, 0, **kwargs)
+                Frame(16, MID, 0, sender=A, **kwargs)
 
     def test_maximum_body_and_truncated_frame(self):
         for size, signature in ((MAX_BODY, b""), (MAX_SIGNED_BODY, bytes(SIGNATURE_SIZE))):
-            frame = Frame(0xFFFE, MID, MAX_TURN, b"x" * size, signature=signature)
+            frame = Frame(0xFFFE, MID, MAX_TURN, b"x" * size, signature=signature, sender=A)
             self.assertEqual(len(frame.encode()), MAX_FRAME)
             self.assertEqual(Frame.decode(frame.encode()), frame)
         with self.assertRaises(ProtocolError):
-            seal(Frame(0xFFFE, MID, 1, b"x" * (MAX_SIGNED_BODY + 1)), "A")
+            seal(Frame(0xFFFE, MID, 1, b"x" * (MAX_SIGNED_BODY + 1), sender=A), "A")
         with self.assertRaises(ProtocolError):
-            Frame(0xFFFE, MID, 1, b"x" * (MAX_SIGNED_BODY + 1), signature=bytes(64))
+            Frame(0xFFFE, MID, 1, b"x" * (MAX_SIGNED_BODY + 1), signature=bytes(64), sender=A)
         with self.assertRaises(ProtocolError):
-            Frame(0xFFFE, MID, 1, b"x" * (MAX_BODY + 1))
+            Frame(0xFFFE, MID, 1, b"x" * (MAX_BODY + 1), sender=A)
         for raw in (frame.encode() + b"x", "frame", None, bytearray(frame.encode()),
                     *(frame.encode()[:size] for size in range(MIN_FRAME + SIGNATURE_SIZE))):
             with self.subTest(raw=raw), self.assertRaises(ProtocolError):
@@ -120,34 +145,34 @@ class CodecTests(unittest.TestCase):
 
     def test_digest_budget_and_retries(self):
         for sig in (b"", bytes(64)):
-            limit = 87 if sig else 151
-            frame = Frame(0xff00, MID, 2, bytes(limit), signature=sig, ack_digest=0xFFFFFFFF)
+            limit = 83 if sig else 147
+            frame = Frame(0xff00, MID, 2, bytes(limit), signature=sig, ack_digest=0xFFFFFFFF, sender=A)
             self.assertEqual(len(frame.encode()), MAX_FRAME)
             self.assertEqual(Frame.decode(frame.encode()), frame)
             with self.assertRaises(ProtocolError):
-                Frame(0xff00, MID, 2, bytes(limit + 1), signature=sig, ack_digest=255)
+                Frame(0xff00, MID, 2, bytes(limit + 1), signature=sig, ack_digest=255, sender=A)
         with self.assertRaises(ProtocolError):
-            Frame(0xff00, MID, 2, bytes(88), ack_digest=0).signing_bytes()
+            Frame(0xff00, MID, 2, bytes(84), ack_digest=0, sender=A).signing_bytes()
         for digest in (True, -1, 0x100000000, b"x"):
             with self.assertRaises(ProtocolError):
-                Frame(0xff00, MID, 1, ack_digest=digest)
-        turn = seal(Frame(0xff00, MID, 2, bytes.fromhex("ff02"), ack_requested=True, ack_digest=255), "A")
+                Frame(0xff00, MID, 1, ack_digest=digest, sender=A)
+        turn = seal(Frame(0xff00, MID, 2, bytes.fromhex("ff02"), ack_requested=True, ack_digest=255, sender=A), "A")
         retry = turn.retry(1, PRIVATE_KEYS["A"].sign)
         self.assertEqual(retry.ack_digest, 255)
         self.assertNotEqual(turn.signature, retry.signature)
-        self.assertEqual(retry.ack(b"game data", include_digest=True).ack_digest, 0x3CF38EA1)
-        self.assertIsNone(retry.ack().ack_digest)
+        self.assertEqual(retry.ack(b"game data", include_digest=True, sender=B).ack_digest, 0x3CF38EA1)
+        self.assertIsNone(retry.ack(sender=B).ack_digest)
         with self.assertRaises(ProtocolError):
-            retry.ack(include_digest="no")
+            retry.ack(include_digest="no", sender=B)
 
     def test_attempts_and_ack_payload(self):
-        frame = seal(Frame(0xFF00, MID, 1, b"\x04", ack_requested=True), "A")
+        frame = seal(Frame(0xFF00, MID, 1, b"\x04", ack_requested=True, sender=A), "A")
         with self.assertRaises(ProtocolError):
             frame.retry(1)
         for attempt in range(4):
             self.assertEqual(frame.attempt, attempt)
-            ack = frame.ack(b"\x0e")
-            self.assertEqual(ack, Frame(0xFF00, MID, 1, b"\x0e", Operation.ACK, attempt=attempt))
+            ack = frame.ack(b"\x0e", sender=B)
+            self.assertEqual(ack, Frame(0xFF00, MID, 1, b"\x0e", Operation.ACK, attempt=attempt, sender=B))
             if attempt < 3:
                 next_frame = frame.retry(attempt + 1, PRIVATE_KEYS["A"].sign)
                 self.assertEqual(frame.encode()[1:-64], next_frame.encode()[1:-64])
@@ -156,9 +181,9 @@ class CodecTests(unittest.TestCase):
         with self.assertRaises(ProtocolError):
             frame.retry(4)
         with self.assertRaises(ProtocolError):
-            frame.ack().ack()
+            frame.ack(sender=B).ack(sender=B)
         with self.assertRaises(ProtocolError):
-            Frame(16, MID, 1).retry(1)
+            Frame(16, MID, 1, sender=A).retry(1)
 
     @patch("mcgp.protocol.secrets.randbelow", side_effect=[0, MAX_MATCH_ID - 1])
     def test_random_id_avoids_known_collisions(self, randbelow):

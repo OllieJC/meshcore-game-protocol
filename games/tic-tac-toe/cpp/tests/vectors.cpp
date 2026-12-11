@@ -27,10 +27,8 @@ int main(int argc, char** argv) try {
     mcgp::Signer signer;
     if (policy != "plain" && role != Role::spectator)
         signer = [role](const mcgp::Bytes& data) { return sign_fixture(role, data); };
-    tic_tac_toe::Match match(static_cast<std::uint32_t>(std::stoul(argv[2])), role,
-        [&](Role who, const mcgp::Bytes& data, const mcgp::Signature& sig) {
-            return mcgp::verify(who == Role::x ? x : o, data, sig);
-        }, signer, policy == "required", std::string(argv[6]) == "1");
+    tic_tac_toe::Match match(static_cast<std::uint32_t>(std::stoul(argv[2])), role, x, o,
+        mcgp::verify, signer, policy == "required", std::string(argv[6]) == "1");
 
     std::string command;
     while (std::cin >> command) {

@@ -8,7 +8,7 @@ Describe the objective, player count, role names, board or public state represen
 
 ## Match initialisation
 
-Define who selects the Match ID, how participants assign roles and associate contact keys with any signing players, what TURN 0 means, its exact bytes and the resulting initial state. Specify any setup acknowledgement and when players can start.
+Define who selects the Match ID, how participants assign roles and bind known public keys to participants, what TURN 0 means, its exact bytes and the resulting initial state. Specify any setup acknowledgement and when players can start.
 
 ## Game-specific payloads
 
@@ -38,7 +38,7 @@ Specify required retained state, how missing or conflicting records are handled,
 
 ## Security
 
-State whether signing is required, optional or unused, and how the receiver identifies the expected signer. Document trust assumptions, bindings between players and actions, authentication of ACKs, replay handling, confidentiality and hidden information requirements. State what a malicious participant can do.
+State whether signing is required, optional or unused, and how the receiver uses the sender prefix to select authorised full keys. Explain how ambiguous prefixes are handled when signing is optional. Document trust assumptions, bindings between players and actions, authentication of ACKs, replay handling, confidentiality and hidden information requirements. State what a malicious participant can do.
 
 ## Examples and test vectors
 

@@ -1,13 +1,13 @@
 # USB companion example
 
-Configure a private isolated test channel and compatible MeshCore scope on two stock USB companions. Use a third to observe as a spectator if available. Close other clients attached to these radios. The example drains the inbox, including unrelated text entries, so use a dedicated test setup. Write each participant's state to a separate local path. Pick a fresh non-zero Match ID and share it out of band. For signed play, take the other player’s full public key (64 hexadecimal digits) from their MeshCore advert or a shared contact. The example reads the local key directly from the radio. A spectator needs the contact keys for each signing player. Use different channel slot indices if the shared channel occupies different slots.
+Configure a private isolated test channel and compatible MeshCore scope on two stock USB companions. Use a third to observe as a spectator if available. Close other clients attached to these radios. The example drains the inbox, including unrelated text entries, so use a dedicated test setup. Write each participant's state to a separate local path. Pick a fresh non-zero Match ID and share it out of band. Take the other player’s full public key (64 hexadecimal digits) from their MeshCore advert or a shared contact. The example reads the local key directly from the radio. A spectator needs the contact keys for both players. Use different channel slot indices if the shared channel occupies different slots.
 
 ```sh
 python -m pip install . './games/tic-tac-toe[companion]'
 python -c 'from mcgp.protocol import new_match_id; print(hex(new_match_id()))'
 ```
 
-Add `--ack-digest` on a player’s device to include a checksum in its replies. These commands require both players to sign. To make signing optional, omit `--require-signatures` and pass `--sign` only on radios that should sign. Supply the contact keys for any players whose signatures you will receive. For plain play, omit all signing and contact options. Replace the placeholders with the contact keys and use the agreed Match ID, USB ports and slots. Start O and the optional spectator before X. Each player follows a short scripted cell preference list. The default scripts give X a win.
+Add `--ack-digest` on a player’s device to include a checksum in its replies. These commands require both players to sign. To make signing optional, omit `--require-signatures` and pass `--sign` only on radios that should sign. For unsigned play, omit both signing switches and keep the contact keys so the client can match each sender prefix to its role. Replace the placeholders with the contact keys and use the agreed Match ID, USB ports and slots. Start O and the optional spectator before X. Each player follows a short scripted cell preference list. The default scripts give X a win.
 
 ```sh
 x_key='<X radio public key in hex>'

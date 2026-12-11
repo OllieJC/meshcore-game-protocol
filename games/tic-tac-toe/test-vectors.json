@@ -19,9 +19,10 @@
       "attempt": 0,
       "body_hex": "",
       "signer": "X",
-      "signing_bytes_hex": "24100078563412000000",
-      "signature_hex": "b58058b559945a150772721255d37609e2f4e2c345c488873b8f6a7b964638264b339edd7ee1c710cbfaa41980ae235fdc566e0d1078cd0da4643e6c431d0500",
-      "frame_hex": "24100078563412000000b58058b559945a150772721255d37609e2f4e2c345c488873b8f6a7b964638264b339edd7ee1c710cbfaa41980ae235fdc566e0d1078cd0da4643e6c431d0500"
+      "signing_bytes_hex": "2403a107bf100078563412000000",
+      "signature_hex": "8a4919f91838877ca44ca96cc1f4c8691c471b00b818f93164e4b1ddcab287871c0c28474a0f836f4ad89a38ca567d52f36ac4624c146233da37bcb5ef09e609",
+      "frame_hex": "2403a107bf1000785634120000008a4919f91838877ca44ca96cc1f4c8691c471b00b818f93164e4b1ddcab287871c0c28474a0f836f4ad89a38ca567d52f36ac4624c146233da37bcb5ef09e609",
+      "sender_hex": "03a107bf"
     },
     {
       "name": "initialisation ACK",
@@ -33,9 +34,10 @@
       "attempt": 0,
       "body_hex": "",
       "signer": "O",
-      "signing_bytes_hex": "28100078563412000000",
-      "signature_hex": "b13281aede7c86d2cfdd26b307fdf55befa58320e5e4490aecf461217540e8de57d6dfe984a425783d0bdd1336db506d612ef47f34bace3322120886da43750c",
-      "frame_hex": "28100078563412000000b13281aede7c86d2cfdd26b307fdf55befa58320e5e4490aecf461217540e8de57d6dfe984a425783d0bdd1336db506d612ef47f34bace3322120886da43750c"
+      "signing_bytes_hex": "2829acbae1100078563412000000",
+      "signature_hex": "e7bd984bb7cb76a01a8334782b624f82ba71cef9ce2bbfedf57fc18e2579e2c2865041058866b23f27244adad8daf4df96e923b51b754d08459302a085e5740c",
+      "frame_hex": "2829acbae1100078563412000000e7bd984bb7cb76a01a8334782b624f82ba71cef9ce2bbfedf57fc18e2579e2c2865041058866b23f27244adad8daf4df96e923b51b754d08459302a085e5740c",
+      "sender_hex": "29acbae1"
     },
     {
       "name": "X plays centre",
@@ -47,9 +49,10 @@
       "attempt": 0,
       "body_hex": "04",
       "signer": "X",
-      "signing_bytes_hex": "2410007856341201000004",
-      "signature_hex": "d64c1669cac05942e578ac87335388e339ab26b63e7801fc1e4d87a743840b3f7b11b685694dadeca457c08ccfe8be9219bd59632a9f69bc306419e9f4b14f09",
-      "frame_hex": "2410007856341201000004d64c1669cac05942e578ac87335388e339ab26b63e7801fc1e4d87a743840b3f7b11b685694dadeca457c08ccfe8be9219bd59632a9f69bc306419e9f4b14f09"
+      "signing_bytes_hex": "2403a107bf10007856341201000004",
+      "signature_hex": "3d496c33d108ff0789842d357c25547bb149f3bc81b3c9a584295a155f4f6f2e7c5369b64723ddf06790e254efd61d86a227ca3f5ad4f36cd1b709dc1242b60b",
+      "frame_hex": "2403a107bf100078563412010000043d496c33d108ff0789842d357c25547bb149f3bc81b3c9a584295a155f4f6f2e7c5369b64723ddf06790e254efd61d86a227ca3f5ad4f36cd1b709dc1242b60b",
+      "sender_hex": "03a107bf"
     },
     {
       "name": "X retries centre",
@@ -61,9 +64,10 @@
       "attempt": 1,
       "body_hex": "04",
       "signer": "X",
-      "signing_bytes_hex": "2510007856341201000004",
-      "signature_hex": "dc07d7ef61ce3cecf9e6fa381f27b8c15c2a4ab267da075b161c44ca5b550d2c77ea95d60d87b82eb2ddd9b36a3cc87a665ff9fea035afb329f1156a7732c906",
-      "frame_hex": "2510007856341201000004dc07d7ef61ce3cecf9e6fa381f27b8c15c2a4ab267da075b161c44ca5b550d2c77ea95d60d87b82eb2ddd9b36a3cc87a665ff9fea035afb329f1156a7732c906"
+      "signing_bytes_hex": "2503a107bf10007856341201000004",
+      "signature_hex": "8a1143d776481c1e7816fa29cae6a5aebd3fe607c7b2c903a7fb6101eeb3a7342938a1abcb9fc143b5a349d16483c4b2ff96d236f3bed49a34bdde9beb47350e",
+      "frame_hex": "2503a107bf100078563412010000048a1143d776481c1e7816fa29cae6a5aebd3fe607c7b2c903a7fb6101eeb3a7342938a1abcb9fc143b5a349d16483c4b2ff96d236f3bed49a34bdde9beb47350e",
+      "sender_hex": "03a107bf"
     },
     {
       "name": "O ACKs the retry",
@@ -75,9 +79,10 @@
       "attempt": 1,
       "body_hex": "",
       "signer": "O",
-      "signing_bytes_hex": "29100078563412010000",
-      "signature_hex": "7e349efa3d9aa2c311ce639a9ea64e6e987e714b6d2b9bf7c68dafdb77500063a016f37f61cdd4011a8b62dab8b62b4f924461c49cc2d900d128ceb3c4d0680d",
-      "frame_hex": "291000785634120100007e349efa3d9aa2c311ce639a9ea64e6e987e714b6d2b9bf7c68dafdb77500063a016f37f61cdd4011a8b62dab8b62b4f924461c49cc2d900d128ceb3c4d0680d"
+      "signing_bytes_hex": "2929acbae1100078563412010000",
+      "signature_hex": "f4d320aef9c452fe82312dd6df3f335f6f0edd597e9ec3c0c11855104059fc20a65051c193f7edea52fa7a9d7c295e1c3652c1339d544eddf44329fb1dd98b01",
+      "frame_hex": "2929acbae1100078563412010000f4d320aef9c452fe82312dd6df3f335f6f0edd597e9ec3c0c11855104059fc20a65051c193f7edea52fa7a9d7c295e1c3652c1339d544eddf44329fb1dd98b01",
+      "sender_hex": "29acbae1"
     },
     {
       "name": "O plays top-left and implicitly ACKs centre",
@@ -89,9 +94,10 @@
       "attempt": 0,
       "body_hex": "00",
       "signer": "O",
-      "signing_bytes_hex": "2010007856341202000000",
-      "signature_hex": "520e1279d23e63718e1437b6db16ac00986396efeb4f015d60e8d4f452cdb0ea323d69c250b92c783aa791df200a5526962a515ae9b6077e2bb62f0a35150a0e",
-      "frame_hex": "2010007856341202000000520e1279d23e63718e1437b6db16ac00986396efeb4f015d60e8d4f452cdb0ea323d69c250b92c783aa791df200a5526962a515ae9b6077e2bb62f0a35150a0e"
+      "signing_bytes_hex": "2029acbae110007856341202000000",
+      "signature_hex": "578f38364221a07686545543a6c6342d1d8d57bef3e351bbdb8cb4419600afdb43a32ee5938c85f152ef389d1520a117b90fe7d16bac07864d0cadc5c1370d0c",
+      "frame_hex": "2029acbae110007856341202000000578f38364221a07686545543a6c6342d1d8d57bef3e351bbdb8cb4419600afdb43a32ee5938c85f152ef389d1520a117b90fe7d16bac07864d0cadc5c1370d0c",
+      "sender_hex": "29acbae1"
     },
     {
       "name": "initialisation with ACK request (unsigned)",
@@ -105,7 +111,8 @@
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "04100078563412000000"
+      "frame_hex": "0403a107bf100078563412000000",
+      "sender_hex": "03a107bf"
     },
     {
       "name": "initialisation ACK (unsigned)",
@@ -119,7 +126,8 @@
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "08100078563412000000"
+      "frame_hex": "0829acbae1100078563412000000",
+      "sender_hex": "29acbae1"
     },
     {
       "name": "X plays centre (unsigned)",
@@ -133,7 +141,8 @@
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "0410007856341201000004"
+      "frame_hex": "0403a107bf10007856341201000004",
+      "sender_hex": "03a107bf"
     },
     {
       "name": "X retries centre (unsigned)",
@@ -147,7 +156,8 @@
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "0510007856341201000004"
+      "frame_hex": "0503a107bf10007856341201000004",
+      "sender_hex": "03a107bf"
     },
     {
       "name": "O ACKs the retry (unsigned)",
@@ -161,7 +171,8 @@
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "09100078563412010000"
+      "frame_hex": "0929acbae1100078563412010000",
+      "sender_hex": "29acbae1"
     },
     {
       "name": "O plays top-left and implicitly ACKs centre (unsigned)",
@@ -175,7 +186,8 @@
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "0010007856341202000000"
+      "frame_hex": "0029acbae110007856341202000000",
+      "sender_hex": "29acbae1"
     },
     {
       "name": "O ACKs setup with digest (unsigned)",
@@ -191,7 +203,8 @@
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "1810007856341200000000000000"
+      "frame_hex": "1829acbae110007856341200000000000000",
+      "sender_hex": "29acbae1"
     },
     {
       "name": "O ACKs centre with digest (unsigned)",
@@ -207,7 +220,8 @@
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "18100078563412010000942b6fd5"
+      "frame_hex": "1829acbae1100078563412010000942b6fd5",
+      "sender_hex": "29acbae1"
     },
     {
       "name": "O plays top-left and includes the centre digest (unsigned)",
@@ -223,7 +237,8 @@
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "1410007856341202000000942b6fd5"
+      "frame_hex": "1429acbae110007856341202000000942b6fd5",
+      "sender_hex": "29acbae1"
     },
     {
       "name": "X ACKs top-left with digest (unsigned)",
@@ -239,7 +254,8 @@
       "signer": null,
       "signing_bytes_hex": null,
       "signature_hex": "",
-      "frame_hex": "181000785634120200008def02d2"
+      "frame_hex": "1803a107bf1000785634120200008def02d2",
+      "sender_hex": "03a107bf"
     },
     {
       "name": "O ACKs setup with digest (signed)",
@@ -253,9 +269,10 @@
       "acknowledged_body_hex": "",
       "ack_digest": 0,
       "signer": "O",
-      "signing_bytes_hex": "3810007856341200000000000000",
-      "signature_hex": "146478c9f3ad2ac1df129a31d3a84a58808b133a889206613f6a14f23ec38a43ae1d0258b90a9f408d5989a1c6b59c32db9c360b660b3433603a42a35d69d30c",
-      "frame_hex": "3810007856341200000000000000146478c9f3ad2ac1df129a31d3a84a58808b133a889206613f6a14f23ec38a43ae1d0258b90a9f408d5989a1c6b59c32db9c360b660b3433603a42a35d69d30c"
+      "signing_bytes_hex": "3829acbae110007856341200000000000000",
+      "signature_hex": "07f0f26ce5a75c8655f52ae6183be9ac94558f37459ca921eebe21f009edcf61bf28c155eafcf8a195f18c36bc9c324f62f4bbb76f54ef04e62ea7daa1f00c0a",
+      "frame_hex": "3829acbae11000785634120000000000000007f0f26ce5a75c8655f52ae6183be9ac94558f37459ca921eebe21f009edcf61bf28c155eafcf8a195f18c36bc9c324f62f4bbb76f54ef04e62ea7daa1f00c0a",
+      "sender_hex": "29acbae1"
     },
     {
       "name": "O ACKs centre with digest (signed)",
@@ -269,9 +286,10 @@
       "acknowledged_body_hex": "04",
       "ack_digest": 3580832660,
       "signer": "O",
-      "signing_bytes_hex": "38100078563412010000942b6fd5",
-      "signature_hex": "1aba788203e8776dae7240e084dba224076ac2ce35167edac41588b0ba48d20625d6626664b0f28e64453fdca004fc61fd14b434e709c0ada1381f830bc17f0a",
-      "frame_hex": "38100078563412010000942b6fd51aba788203e8776dae7240e084dba224076ac2ce35167edac41588b0ba48d20625d6626664b0f28e64453fdca004fc61fd14b434e709c0ada1381f830bc17f0a"
+      "signing_bytes_hex": "3829acbae1100078563412010000942b6fd5",
+      "signature_hex": "71b0a208d3c624d9a83e732fb380b869ecc2fa9f89319bfca9ceff08f5f28eab1de48aca9c15ade1d4a43b2dcd6a69b4aedee6b99ca0e902895e8e3400ed4904",
+      "frame_hex": "3829acbae1100078563412010000942b6fd571b0a208d3c624d9a83e732fb380b869ecc2fa9f89319bfca9ceff08f5f28eab1de48aca9c15ade1d4a43b2dcd6a69b4aedee6b99ca0e902895e8e3400ed4904",
+      "sender_hex": "29acbae1"
     },
     {
       "name": "O plays top-left and includes the centre digest (signed)",
@@ -285,9 +303,10 @@
       "acknowledged_body_hex": "04",
       "ack_digest": 3580832660,
       "signer": "O",
-      "signing_bytes_hex": "3410007856341202000000942b6fd5",
-      "signature_hex": "3066d58a7e490a97cfd5db1122a9b8cfcf0ed9a6cd8804f9d632d016ce6babb987539a3f03d5552b8f83369fa14f3f30c50f8dc8e531b8201c30e1d153c7af03",
-      "frame_hex": "3410007856341202000000942b6fd53066d58a7e490a97cfd5db1122a9b8cfcf0ed9a6cd8804f9d632d016ce6babb987539a3f03d5552b8f83369fa14f3f30c50f8dc8e531b8201c30e1d153c7af03"
+      "signing_bytes_hex": "3429acbae110007856341202000000942b6fd5",
+      "signature_hex": "08a1dfc94c6bb4906342905d74952b9700e3798f34e5a229b2a923971f3ed1afc512db4339f0505d4ff9c4249ee739bcc1afd7dd1a67a5500ff75fc7ba4ee602",
+      "frame_hex": "3429acbae110007856341202000000942b6fd508a1dfc94c6bb4906342905d74952b9700e3798f34e5a229b2a923971f3ed1afc512db4339f0505d4ff9c4249ee739bcc1afd7dd1a67a5500ff75fc7ba4ee602",
+      "sender_hex": "29acbae1"
     },
     {
       "name": "X ACKs top-left with digest (signed)",
@@ -301,9 +320,10 @@
       "acknowledged_body_hex": "00",
       "ack_digest": 3523407757,
       "signer": "X",
-      "signing_bytes_hex": "381000785634120200008def02d2",
-      "signature_hex": "108f51ab05b4029c8796723d264a96af90590600bdbe1ba0e76a831d16fc9b4187b23c87fdb27b5e513ad06c0e3d8b32e0b28e945bcd72f86a24eef127486a03",
-      "frame_hex": "381000785634120200008def02d2108f51ab05b4029c8796723d264a96af90590600bdbe1ba0e76a831d16fc9b4187b23c87fdb27b5e513ad06c0e3d8b32e0b28e945bcd72f86a24eef127486a03"
+      "signing_bytes_hex": "3803a107bf1000785634120200008def02d2",
+      "signature_hex": "e587500d1995fa92143851a0bf6876c44a5c866d1a8185e456a84d9730531b963f528293c38d10bc61d8117dd7522c833890b05fbfd72c46dee4d7a4bf058707",
+      "frame_hex": "3803a107bf1000785634120200008def02d2e587500d1995fa92143851a0bf6876c44a5c866d1a8185e456a84d9730531b963f528293c38d10bc61d8117dd7522c833890b05fbfd72c46dee4d7a4bf058707",
+      "sender_hex": "03a107bf"
     }
   ],
   "matches": [
@@ -351,49 +371,49 @@
   ],
   "spectator_trace": [
     {
-      "frame_hex": "2010007856341201000004718981ca97101236094e324acf02794ee21d1da9f64147ee0f11d438aba200fb94cb56db469d7bbb80c5196cac85b35afa9fe8d317982120ae6542f209145f09",
+      "frame_hex": "2003a107bf1000785634120100000448a1e1c5c9e20bad87ccd8869ba10753443979b7ccf758fed575c8fad150c4ec0182e6f6f5c1fbef8845d75e6dda6b00082b36419f6bb09184fd359dd3c3bf04",
       "status": "ignored",
       "board": ".........",
       "next_turn": 0
     },
     {
-      "frame_hex": "24100078563412000000b58058b559945a150772721255d37609e2f4e2c345c488873b8f6a7b964638264b339edd7ee1c710cbfaa41980ae235fdc566e0d1078cd0da4643e6c431d0500",
+      "frame_hex": "2403a107bf1000785634120000008a4919f91838877ca44ca96cc1f4c8691c471b00b818f93164e4b1ddcab287871c0c28474a0f836f4ad89a38ca567d52f36ac4624c146233da37bcb5ef09e609",
       "status": "processed",
       "board": ".........",
       "next_turn": 1
     },
     {
-      "frame_hex": "24100078563412010000095614fde68ba4edd0b8c6e79c4375fa8c1364ce96b85ca45a3691880e558889c3d2ae5f2dcdac00178ef0f6c85eeda8252526ab4ba5964e7ad692f41ee23c7d06",
+      "frame_hex": "2403a107bf1000785634120100000902233a52da44f60a130235cd2d9ec60f102821e3132c2d1ba5b92b42d7780a2faf31f255b3bb43157a9129a12080220e0ae70313bd52e7178b29f194fecf7600",
       "status": "ignored",
       "board": ".........",
       "next_turn": 1
     },
     {
-      "frame_hex": "2410007856341201000004d64c1669cac05942e578ac87335388e339ab26b63e7801fc1e4d87a743840b3f7b11b685694dadeca457c08ccfe8be9219bd59632a9f69bc306419e9f4b14f09",
+      "frame_hex": "2403a107bf100078563412010000043d496c33d108ff0789842d357c25547bb149f3bc81b3c9a584295a155f4f6f2e7c5369b64723ddf06790e254efd61d86a227ca3f5ad4f36cd1b709dc1242b60b",
       "status": "processed",
       "board": "....X....",
       "next_turn": 2
     },
     {
-      "frame_hex": "2510007856341201000004dc07d7ef61ce3cecf9e6fa381f27b8c15c2a4ab267da075b161c44ca5b550d2c77ea95d60d87b82eb2ddd9b36a3cc87a665ff9fea035afb329f1156a7732c906",
+      "frame_hex": "2503a107bf100078563412010000048a1143d776481c1e7816fa29cae6a5aebd3fe607c7b2c903a7fb6101eeb3a7342938a1abcb9fc143b5a349d16483c4b2ff96d236f3bed49a34bdde9beb47350e",
       "status": "processed",
       "board": "....X....",
       "next_turn": 2
     },
     {
-      "frame_hex": "24100078563412010000039093e36df9b3b386a08261934c619086ad773dd7a4b6bd0018010068c7ffbc137efc9c2997c9ca94e2ca02a8899c268a8d285d2de1f35a2728f9f14ca58e8204",
+      "frame_hex": "2403a107bf1000785634120100000310f91906fb1822ca104ddfe92830442f4efd2dd79c70c84da4cd0e0dc39635800ae11d0f27970df0408e7abb973cd0c6d0689aa3d9024af4ab7507613008cf06",
       "status": "conflict",
       "board": "....X....",
       "next_turn": 2
     },
     {
-      "frame_hex": "2010007856341202000004b36f981cd01cde93e88c9a150c5b06f00daecacc78b18fda6dc1b04b701645a9de9348c8847be8bad695e25584b85a8c58c23d1a6f56357da5847422e0ea910d",
+      "frame_hex": "2029acbae1100078563412020000049536e66efec2d40043b01aca17e91cdd642c94e16b41b92976efd5caa2284b3294e6a8c4ad492178bdbb36207751207de2f2ce7df97b16705a30a7c8e259e70f",
       "status": "ignored",
       "board": "....X....",
       "next_turn": 2
     },
     {
-      "frame_hex": "2010007856341202000000520e1279d23e63718e1437b6db16ac00986396efeb4f015d60e8d4f452cdb0ea323d69c250b92c783aa791df200a5526962a515ae9b6077e2bb62f0a35150a0e",
+      "frame_hex": "2029acbae110007856341202000000578f38364221a07686545543a6c6342d1d8d57bef3e351bbdb8cb4419600afdb43a32ee5938c85f152ef389d1520a117b90fe7d16bac07864d0cadc5c1370d0c",
       "status": "processed",
       "board": "O...X....",
       "next_turn": 3
@@ -403,27 +423,27 @@
     {
       "sender": "X",
       "effect": "TURN",
-      "frame_hex": "0410007856341201000004"
+      "frame_hex": "0403a107bf10007856341201000004"
     },
     {
       "sender": "O",
       "effect": "TURN+ACK",
-      "frame_hex": "241000785634120200000003da3082f2e7df4c4716b6ffc0c18d6dd49fc4a12485735adad24bedc83cddeb55be8d7f4f9ffee2a35c2e809cd5a21ceb310accd921b2b4a2bf8e9f1278e00e"
+      "frame_hex": "2429acbae1100078563412020000002cf1598d4c113ad84f78e861cfdaf20a0f63ddc0e32fd7ae29ef1c1d36ce2fd8f7736ff479103c56f7c6adfc01685c178fccb94652fa95c8b5d8a493d4373503"
     },
     {
       "sender": "X",
       "effect": "TURN+ACK",
-      "frame_hex": "0410007856341203000003"
+      "frame_hex": "0403a107bf10007856341203000003"
     },
     {
       "sender": "O",
       "effect": "ACK",
-      "frame_hex": "281000785634120300005ef20eb5b9fb19664d8a346afd8be98798681afbc1c5b7ea1edd4ecd25e62cb8b9f456f74f36469dde5edca1b98ab6a69698d570e6aa2157f8fc948e9ae87400"
+      "frame_hex": "2829acbae1100078563412030000b2cb3a057d029a0f1776d5eff4d7441ed9b0fdfa7db3ab47ddaada76a56c518cc137587dc525fb424346d69222222b06ee34332d455c9c5f5f6d20b497d6e605"
     },
     {
       "sender": "O",
       "effect": "TURN",
-      "frame_hex": "201000785634120400000142baf5a30a3a46a134e2551b461b2d478f41597b8fab375311f58086e32038d2ee2ba29cc2738f970e97620d4c7f6ba0b00d513b81e7cb94f0a57d98c6f4ff0f"
+      "frame_hex": "2029acbae11000785634120400000143214e85a7b886e1c34629cf0e41040437652634606f57afc4a19a58af220c54b8703f7ede92697bafe049aa5241e9634a91fe1aae2cf314d88873e2ebdba20d"
     }
   ]
 }

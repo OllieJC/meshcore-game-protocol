@@ -2,7 +2,7 @@
 
 ## v0.0.1 alpha
 
-- Defines wire version 0 with a 10-byte common header, TURN and ACK, and up to 155 game-specific bytes.
+- Defines wire version 0 with a 14-byte common header. Every TURN and ACK carries the first four bytes of the sender’s MeshCore public key. The game body can occupy up to 151 bytes, or 83 with both the ACK digest and signature.
 - Supports an optional four-byte little-endian CRC-32/ISO-HDLC ACK digest on standalone ACKs and reply TURNs. Set bit 4 and place it before any signature.
 - Allows a game or player to sign a TURN or ACK with their existing MeshCore key. Set bit 5 and append the 64-byte signature.
 - Establishes the independent 16-bit Game ID register. Tic-tac-toe uses `0x0010` and is the only registered game.

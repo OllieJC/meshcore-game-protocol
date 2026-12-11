@@ -9,7 +9,7 @@ namespace tic_tac_toe {
 constexpr std::uint16_t game_id = 0x0010;
 enum class Role { x, o, spectator };
 enum class Result { accepted, duplicate, conflict, ignored };
-using Verifier = std::function<bool(Role, const mcgp::Bytes&, const mcgp::Signature&)>;
+using Verifier = std::function<bool(const mcgp::PublicKey&, const mcgp::Bytes&, const mcgp::Signature&)>;
 
 inline Role actor(unsigned turn) { return turn == 0 || turn % 2 ? Role::x : Role::o; }
 inline Role opponent(Role player) { return player == Role::x ? Role::o : Role::x; }
@@ -17,12 +17,15 @@ inline Role opponent(Role player) { return player == Role::x ? Role::o : Role::x
 // One prearranged match on one channel. The host owns routing, timers and storage.
 class Match {
 public:
-    Match(std::uint32_t id, Role role, Verifier verify = {}, mcgp::Signer sign = {},
+    Match(std::uint32_t id, Role role, const mcgp::PublicKey& x_key, const mcgp::PublicKey& o_key,
+          Verifier verify = {}, mcgp::Signer sign = {},
           bool require_signatures = false, bool send_ack_digest = false)
-        : id_(id), role_(role), verify_(std::move(verify)), sign_(std::move(sign)),
+        : id_(id), role_(role), x_key_(x_key), o_key_(o_key), verify_(std::move(verify)), sign_(std::move(sign)),
           required_(require_signatures), send_digest_(send_ack_digest) {
         if (role != Role::x && role != Role::o && role != Role::spectator)
             throw std::invalid_argument("invalid match role");
+        if (x_key == o_key || x_key == mcgp::PublicKey{} || o_key == mcgp::PublicKey{})
+            throw std::invalid_argument("two distinct player contact keys required");
         if (!id || (role == Role::spectator && sign_) || (sign_ && !verify_) ||
             (required_ && (!verify_ || (role != Role::spectator && !sign_))))
             throw std::invalid_argument("invalid match or signing configuration");
@@ -49,6 +52,7 @@ public:
             cell.has_value() != (next_ != 0) || (cell && (*cell > 8 || board_[*cell] != '.')))
             throw std::invalid_argument("illegal local action");
         mcgp::Frame f;
+        f.sender = mcgp::sender_prefix(key(role_));
         f.game_id = game_id;
         f.match_id = id_;
         f.turn = next_;
@@ -96,7 +100,7 @@ public:
             role_ != opponent(actor(f.turn)) || receive(f) != Result::duplicate) return {};
         const auto bit = 1u << f.attempt;
         if (answered_[f.turn] & bit) return {};
-        auto reply = mcgp::ack_for(f, {}, send_digest_);
+        auto reply = mcgp::ack_for(f, mcgp::sender_prefix(key(role_)), {}, send_digest_);
         sign_local(reply);
         answered_[f.turn] |= bit;
         return reply;
@@ -111,9 +115,13 @@ public:
     }
 
 private:
+    const mcgp::PublicKey& key(Role who) const { return who == Role::x ? x_key_ : o_key_; }
+
     bool authentic(const mcgp::Frame& f, Role who) const {
-        if (!f.signature) return !required_;
-        return verify_ && verify_(who, mcgp::signing_bytes(f), *f.signature);
+        const auto& expected = key(who);
+        if (*f.sender != mcgp::sender_prefix(expected)) return false;
+        if (!f.signature) return !required_ && *f.sender != mcgp::sender_prefix(key(opponent(who)));
+        return verify_ && verify_(expected, mcgp::signing_bytes(f), *f.signature);
     }
 
     void sign_local(mcgp::Frame& f) const {
@@ -129,6 +137,7 @@ private:
 
     std::uint32_t id_;
     Role role_;
+    mcgp::PublicKey x_key_, o_key_;
     Verifier verify_;
     mcgp::Signer sign_;
     bool required_;

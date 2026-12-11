@@ -6,6 +6,14 @@ void check_optional_trailers() {
     mcgp::Frame original;
     original.game_id = 0xff00;
     original.match_id = 1;
+    bool missing_sender_rejected = false;
+    try { mcgp::encode(original); }
+    catch (const std::invalid_argument&) { missing_sender_rejected = true; }
+    check(missing_sender_rejected, "encoded frame with missing sender");
+    mcgp::PublicKey key{{0x00, 0xfe, 0x01, 0x80, 0xaa}};
+    original.sender = mcgp::sender_prefix(key);
+    check(*original.sender == mcgp::Sender{{0x00, 0xfe, 0x01, 0x80}}, "sender prefix order");
+    check(mcgp::decode(mcgp::encode(original)).sender == original.sender, "lost sender prefix");
     original.operation = mcgp::Operation::ack;
     original.ack_digest = 0u;  // Acknowledges an empty setup payload.
     original.signature.emplace();
@@ -19,6 +27,7 @@ void check_optional_trailers() {
 
 void check_limits() {
     mcgp::Frame f;
+    f.sender = mcgp::Sender{};
     f.game_id = 0xff00;
     f.match_id = 1;
     f.turn = 2;
@@ -27,7 +36,7 @@ void check_limits() {
         for (bool digest : {false, true}) {
             if (digest) f.ack_digest = 0xffffffffu;
             else f.ack_digest.reset();
-            f.body.assign((signed_packet ? 91 : 155) - (digest ? 4 : 0), 0xff);
+            f.body.assign((signed_packet ? 87 : 151) - (digest ? 4 : 0), 0xff);
             auto wire = mcgp::encode(f);
             check(wire.size() == 165 && mcgp::decode(wire).body == f.body, "maximum frame");
             f.body.push_back(0);
@@ -36,11 +45,11 @@ void check_limits() {
         }
     }
     for (unsigned flags = 0; flags < 256; ++flags) {
-        mcgp::Bytes wire(((flags & 32) ? 74 : 10) + ((flags & 16) ? 4 : 0), 0);
+        mcgp::Bytes wire(((flags & 32) ? 78 : 14) + ((flags & 16) ? 4 : 0), 0);
         wire[0] = static_cast<std::uint8_t>(flags);
-        wire[1] = 16;
-        wire[3] = 1;
-        wire[7] = 2;
+        wire[5] = 16;
+        wire[7] = 1;
+        wire[11] = 2;
         const unsigned op = (flags >> 3) & 1;
         const bool requested = flags & 4;
         const bool valid = (flags >> 6) == 0 &&
@@ -71,12 +80,13 @@ int main() try {
         }
         unsigned game, op, request, attempt;
         std::uint32_t match, turn;
-        std::string body, signature, acknowledged_body;
+        std::string sender, body, signature, acknowledged_body;
         std::int64_t digest;
         check(mode == "valid", "unknown test command");
-        check(bool(std::cin >> game >> match >> turn >> op >> request >>
+        check(bool(std::cin >> sender >> game >> match >> turn >> op >> request >>
               attempt >> body >> signature >> digest >> acknowledged_body), "malformed test input");
         mcgp::Frame expected;
+        expected.sender = fixture::fixed<4>(sender);
         expected.game_id = static_cast<std::uint16_t>(game);
         expected.match_id = match;
         expected.turn = turn;
@@ -94,7 +104,7 @@ int main() try {
                                expected.signature.value()), "signature failed");
         }
         check(mcgp::encode(expected) == wire && mcgp::encode(decoded) == wire, "codec mismatch");
-        check(decoded.game_id == game && decoded.match_id == match && decoded.turn == turn &&
+        check(decoded.sender == expected.sender && decoded.game_id == game && decoded.match_id == match && decoded.turn == turn &&
               decoded.operation == expected.operation && decoded.attempt == attempt &&
               decoded.ack_requested == expected.ack_requested && decoded.body == expected.body &&
               decoded.signature == expected.signature && decoded.ack_digest == expected.ack_digest, "decoded fields differ");

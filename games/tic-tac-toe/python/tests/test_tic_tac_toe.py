@@ -53,6 +53,37 @@ class MatchTests(unittest.TestCase):
         self.assertIsNone(self.x.pending)
         self.assertIsNone(self.x.retry_due(1000))
 
+    def test_reply_must_carry_responders_prefix(self):
+        move = self.x.play(4, now=0)
+        self.o.receive(move, now=0)
+        ack = self.o.ack_due(180)
+        reply = self.o.play(0)
+        self.assertEqual(move.sender, PUBLIC_KEYS["X"][:4])
+        for frame in (ack, reply):
+            self.assertEqual(frame.sender, PUBLIC_KEYS["O"][:4])
+            wrong = replace(frame, sender=move.sender, signature=b"")
+            for invalid in (wrong, seal(wrong, "O"), seal(frame, "X")):
+                with self.subTest(operation=frame.operation), self.assertRaises(ProtocolError):
+                    self.x.receive(invalid)
+                self.assertEqual((self.x.next_turn, self.x.pending), (2, Pending(1)))
+        self.x.receive(reply)
+        self.assertIsNone(self.x.pending)
+
+    def test_matching_prefixes_need_full_key_verification(self):
+        x_key = PUBLIC_KEYS["X"]
+        # Invert the encoded Edwards point's sign bit. The two keys share a prefix.
+        o_key = x_key[:-1] + bytes([x_key[-1] ^ 0x80])
+        watch = Match(MID, "S", x_key=x_key, o_key=o_key)
+        setup = self.x.history[0]
+        with self.assertRaisesRegex(ProtocolError, "ambiguous"):
+            watch.receive(replace(setup, signature=b""))
+        self.assertIsNone(watch.receive(setup))
+        self.assertIsNone(watch.receive(self.x.play(4)))
+        false_reply = seal(Frame(GAME_ID, MID, 2, b"\x00", sender=x_key[:4]), "X")
+        with self.assertRaisesRegex(ProtocolError, "signature"):
+            watch.receive(false_reply)
+        self.assertEqual(watch.board, "....X....")
+
     def test_digest_on_explicit_and_implicit_replies(self):
         # X and the spectator verify digests even when their own send preference is off.
         o = make_match(MID, "O", send_ack_digest=True)
@@ -129,14 +160,14 @@ class MatchTests(unittest.TestCase):
     def test_ack_filtering_and_expected_participant(self):
         turn = self.x.play(4, now=0)
         ack = self.o.receive(turn, sender="X", defer_ack=False)
-        self.x.receive(Frame(GAME_ID, MID + 1, 1, operation=Operation.ACK))
-        self.x.receive(Frame(GAME_ID, MID, 0, operation=Operation.ACK))
-        self.x.receive(Frame(GAME_ID, MID, 3, operation=Operation.ACK))
-        self.x.receive(Frame(GAME_ID, MID, 1, operation=Operation.ACK, attempt=1))
+        self.x.receive(Frame(GAME_ID, MID + 1, 1, operation=Operation.ACK, sender=PUBLIC_KEYS["O"][:4]))
+        self.x.receive(Frame(GAME_ID, MID, 0, operation=Operation.ACK, sender=PUBLIC_KEYS["O"][:4]))
+        self.x.receive(Frame(GAME_ID, MID, 3, operation=Operation.ACK, sender=PUBLIC_KEYS["O"][:4]))
+        self.x.receive(Frame(GAME_ID, MID, 1, operation=Operation.ACK, attempt=1, sender=PUBLIC_KEYS["O"][:4]))
         self.x.receive(ack, sender="S")
         self.x.receive(ack, sender="X")
         with self.assertRaises(ProtocolError):
-            self.x.receive(turn.ack(b"\x00"))
+            self.x.receive(turn.ack(b"\x00", sender=PUBLIC_KEYS["O"][:4]))
         self.assertEqual(self.x.pending, Pending(1))
         self.x.receive(ack, sender="O")
         self.assertIsNone(self.x.pending)
@@ -190,7 +221,7 @@ class MatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ProtocolError, "signature required"):
             strict_o.receive(replace(init, signature=b""))
         self.assertEqual(strict_o.next_turn, 0)
-        with self.assertRaisesRegex(ProtocolError, "missing public key"):
+        with self.assertRaisesRegex(ProtocolError, "public key"):
             Match(MID, "O").receive(init)
         ack = strict_o.receive(init, defer_ack=True)
         with self.assertRaisesRegex(ProtocolError, "signature required"):
@@ -343,7 +374,7 @@ class MatchTests(unittest.TestCase):
                         match.play(2, now=0)
                 spectator = peers["S"][1]
                 with self.assertRaises(ProtocolError):
-                    spectator.receive(Frame(GAME_ID, MID, spectator.next_turn, b"\x08"))
+                    spectator.receive(Frame(GAME_ID, MID, spectator.next_turn, b"\x08", sender=PUBLIC_KEYS["O"][:4]))
 
     def test_spectator_interoperability_trace(self):
         transport = Capture()
@@ -363,7 +394,7 @@ class NetworkTests(unittest.TestCase):
         # X plays without signing. O signs using the key already known to X and S.
         peers = {}
         for role in ("X", "O", "S"):
-            match = Match(MID, role, o_key=PUBLIC_KEYS["O"],
+            match = Match(MID, role, x_key=PUBLIC_KEYS["X"], o_key=PUBLIC_KEYS["O"],
                           signer=PRIVATE_KEYS["O"].sign if role == "O" else None)
             client = Client(Capture())
             client.add(match)
@@ -562,14 +593,31 @@ class PersistenceTests(unittest.TestCase):
             o.play(1, now=230, ack_requested=False)
             self.assertIsNone(make_match(MID, "O", path=path).due(500))
 
-    def test_old_snapshot_with_attempt_three_never_sends_a_fourth_retry(self):
+    def test_earlier_header_snapshots_are_rejected_without_rewriting(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "match.json"
+            setup = make_match(MID, "X", path=path).play()
+            snapshot = json.loads(path.read_bytes())
+            self.assertEqual(snapshot["schema"], 5)
+            self.assertEqual(make_match(MID, "X", path=path).history[0], setup)
+            signed_bytes = setup.signing_bytes()
+            old_header = signed_bytes[:1] + signed_bytes[5:]
+            snapshot["history"] = [(old_header + PRIVATE_KEYS["X"].sign(old_header)).hex()]
+            for schema in (3, 4):
+                snapshot["schema"] = schema
+                saved = json.dumps(snapshot).encode()
+                path.write_bytes(saved)
+                with self.subTest(schema=schema), self.assertRaisesRegex(ProtocolError, "schema"):
+                    make_match(MID, "X", path=path)
+                self.assertEqual(path.read_bytes(), saved)
+
+    def test_saved_attempt_three_never_sends_a_fourth_retry(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "x"
             x = make_match(MID, "X", path=path)
             x.play(now=0)
             snapshot = json.loads(path.read_text())
-            snapshot.update(schema=3, pending=[0, 3, False])
-            del snapshot["retry_at"], snapshot["ack_at"]
+            snapshot.update(pending=[0, 3, False], retry_at=460)
             path.write_text(json.dumps(snapshot))
             recovered = make_match(MID, "X", path=path, clock=lambda: 100)
             self.assertIsNone(recovered.due(459))

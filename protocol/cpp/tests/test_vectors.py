@@ -15,7 +15,7 @@ class CodecTests(unittest.TestCase):
         keys = vectors["auth"]["public_keys"]
         lines = []
         for v in vectors["valid"]:
-            fields = ("valid", v["frame_hex"], keys.get(v["signer"], "-"), v["game_id"],
+            fields = ("valid", v["frame_hex"], keys.get(v["signer"], "-"), v["sender_hex"], v["game_id"],
                       v["match_id"], v["turn"], v["operation"], int(v["ack_requested"]),
                       v["attempt"], v["body_hex"] or "-", v["signature_hex"] or "-",
                       v.get("ack_digest", -1), v.get("acknowledged_body_hex") or "-")

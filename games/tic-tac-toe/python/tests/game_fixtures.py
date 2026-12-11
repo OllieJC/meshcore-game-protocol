@@ -17,7 +17,7 @@ def seal(frame, role):
 
 
 def turn(game_id, match_id, number, body=b"", **kwargs):
-    return seal(Frame(game_id, match_id, number, body, **kwargs), actor(number))
+    return seal(Frame(game_id, match_id, number, body, sender=PUBLIC_KEYS[actor(number)][:4], **kwargs), actor(number))
 
 
 def make_match(match_id, role, **kwargs):

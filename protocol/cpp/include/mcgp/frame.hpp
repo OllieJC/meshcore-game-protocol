@@ -12,9 +12,11 @@
 namespace mcgp {
 
 using Bytes = std::vector<std::uint8_t>;
+using Sender = std::array<std::uint8_t, 4>;
+using PublicKey = std::array<std::uint8_t, 32>;
 using Signature = std::array<std::uint8_t, 64>;
 using Signer = std::function<Signature(const Bytes&)>;
-constexpr std::size_t header_size = 10;
+constexpr std::size_t header_size = 14;
 constexpr std::size_t max_frame_size = 165;
 constexpr std::uint8_t signed_bit = 0x20;
 constexpr std::uint8_t ack_digest_bit = 0x10;
@@ -56,7 +58,12 @@ private:
     bool present_ = false;
 };
 
+inline Sender sender_prefix(const PublicKey& key) {
+    return {{key[0], key[1], key[2], key[3]}};
+}
+
 struct Frame {
+    Optional<Sender> sender;  // Required before encoding, including when all four bytes are zero.
     std::uint16_t game_id = 0;
     std::uint32_t match_id = 0;
     std::uint32_t turn = 0;
@@ -80,6 +87,7 @@ inline std::uint32_t payload_digest(const Bytes& body) {
 }
 
 inline void validate(const Frame& f, bool signed_packet) {
+    if (!f.sender) throw std::invalid_argument("missing sender prefix");
     if (f.game_id < 0x10 || f.game_id == 0xffff || !f.match_id || f.turn > 0xffffff)
         throw std::invalid_argument("invalid game, match or turn identifier");
     if (f.operation != Operation::turn && f.operation != Operation::ack)
@@ -113,6 +121,7 @@ inline Bytes message(const Frame& f, bool signed_packet) {
                        (static_cast<unsigned>(f.operation) << 3) |
                        (f.ack_requested ? 4 : 0) | f.attempt;
     Bytes out{static_cast<std::uint8_t>(flags)};
+    out.insert(out.end(), f.sender->begin(), f.sender->end());
     append_le(out, f.game_id, 2);
     append_le(out, f.match_id, 4);
     append_le(out, f.turn, 3);
@@ -150,9 +159,10 @@ inline Frame decode(const Bytes& raw) {
         body_end -= ack_digest_size;
         f.ack_digest = detail::read_le(raw, body_end, ack_digest_size);
     }
-    f.game_id = static_cast<std::uint16_t>(detail::read_le(raw, 1, 2));
-    f.match_id = detail::read_le(raw, 3, 4);
-    f.turn = detail::read_le(raw, 7, 3);
+    f.sender = Sender{{raw[1], raw[2], raw[3], raw[4]}};
+    f.game_id = static_cast<std::uint16_t>(detail::read_le(raw, 5, 2));
+    f.match_id = detail::read_le(raw, 7, 4);
+    f.turn = detail::read_le(raw, 11, 3);
     f.operation = static_cast<Operation>((flags >> 3) & 1);
     f.ack_requested = (flags & 4) != 0;
     f.attempt = flags & 3;
@@ -161,11 +171,12 @@ inline Frame decode(const Bytes& raw) {
     return f;
 }
 
-inline Frame ack_for(const Frame& turn, Bytes body = {}, bool include_digest = false) {
+inline Frame ack_for(const Frame& turn, const Sender& responder, Bytes body = {}, bool include_digest = false) {
     validate(turn, turn.signature.has_value());
     if (turn.operation != Operation::turn || !turn.ack_requested)
         throw std::invalid_argument("no acknowledgement requested");
     Frame ack;
+    ack.sender = responder;
     ack.game_id = turn.game_id;
     ack.match_id = turn.match_id;
     ack.turn = turn.turn;

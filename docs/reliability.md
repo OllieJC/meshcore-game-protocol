@@ -6,7 +6,7 @@
 
 After accepting a TURN that requests confirmation, start a three-minute timer. If you play before it expires, your TURN also acknowledges that move (TURN+ACK) and you cancel the timer. Otherwise, send one standalone ACK when the timer expires. You can still play later.
 
-Either reply can include the four-byte ACK digest of the accepted move. Check a received digest before clearing a pending turn or committing the reply move.
+A reply carries the responder’s own sender prefix. Either reply can include the four-byte ACK digest of the accepted move. Check a received digest before clearing a pending turn or committing the reply move.
 
 The timer starts when you **accept** the action, even if the first copy you receive is a retry. Another copy of that same attempt does not restart it. If the sender later retries an action you already accepted, you can immediately ACK the new attempt without applying it again. Cancel any outstanding ACK for that action. Spectators stay silent.
 
@@ -21,7 +21,7 @@ A device can ACK sooner if the player chooses. If a reply move is impossible, AC
 | 12 minutes | Send the same action with attempt 2. This is the last automatic send |
 | 18 minutes | The last response window closes. Mark delivery unconfirmed and stop retrying |
 
-That is **three transmissions in total**. Attempt 3 is valid on the wire for interoperability. The recommended automatic schedule uses attempts 0, 1 and 2. For signed retries, increment the attempt and sign the updated packet. The six-minute window starts at each actual submission. A busy radio can add a small random delay before a retry. A client waking after a long absence services at most one due send per match and starts the next window from there.
+That is **three transmissions in total**. Attempt 3 is valid on the wire for interoperability. The recommended automatic schedule uses attempts 0, 1 and 2. Keep the original sender prefix on every retry. For signed retries, increment the attempt and sign the updated packet. The six-minute window starts at each actual submission. A busy radio can add a small random delay before a retry. A client waking after a long absence services at most one due send per match and starts the next window from there.
 
 A valid standalone ACK or an accepted reply TURN confirms the pending action immediately and cancels its retry timer. If all three sends go unanswered, the reference UI shows **Undelivered (no acknowledgement)**. This describes the sender's lack of confirmation. The opponent may already have accepted the move. Keep the board and accept a later valid acknowledgement, even after the final timeout.
 

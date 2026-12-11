@@ -5,7 +5,6 @@
 #include <openssl/evp.h>
 
 namespace mcgp {
-using PublicKey = std::array<std::uint8_t, 32>;
 
 // Optional OpenSSL adapter. The basic codec has no crypto library dependency.
 inline bool verify(const PublicKey& contact, const Bytes& message, const Signature& signature) {

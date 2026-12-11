@@ -12,7 +12,8 @@ class TransportError(OSError):
 class Datagram:
     """Received bytes on a stable local channel binding.
 
-    Sender metadata is available only from transports that can supply it.
+    The optional sender label is local transport metadata (e.g. a simulator role).
+    Every MCGP frame carries its own four-byte sender prefix inside payload.
     """
 
     channel: str

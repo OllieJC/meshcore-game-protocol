@@ -2,7 +2,7 @@
 
 from binascii import crc32
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import IntEnum
 import secrets
 import struct
@@ -11,7 +11,8 @@ WIRE_VERSION = 0
 SIGNED = 0x20
 ACK_DIGEST = 0x10
 ACK_DIGEST_SIZE = 4
-HEADER_SIZE = 10
+SENDER_SIZE = 4
+HEADER_SIZE = 14
 SIGNATURE_SIZE = 64
 MIN_FRAME = HEADER_SIZE
 MAX_FRAME = 165
@@ -38,6 +39,13 @@ def new_match_id(existing: Collection[int] = ()) -> int:
             return candidate
 
 
+def sender_prefix(public_key: bytes) -> bytes:
+    """Return the first four bytes of a raw 32-byte MeshCore public key."""
+    if not isinstance(public_key, bytes) or len(public_key) != 32:
+        raise ProtocolError("expected a 32-byte MeshCore public key")
+    return public_key[:SENDER_SIZE]
+
+
 def payload_digest(body: bytes) -> int:
     """Return CRC-32/ISO-HDLC of the acknowledged TURN's game body."""
     if not isinstance(body, bytes):
@@ -49,6 +57,7 @@ def payload_digest(body: bytes) -> int:
 class Frame:
     """A common header, opaque game body, optional ACK digest and optional Ed25519 signature."""
 
+    sender: bytes = field(kw_only=True)
     game_id: int
     match_id: int
     turn: int
@@ -60,6 +69,8 @@ class Frame:
     ack_digest: int | None = None
 
     def __post_init__(self) -> None:
+        if not isinstance(self.sender, bytes) or len(self.sender) != SENDER_SIZE:
+            raise ProtocolError("sender must be four raw public-key bytes")
         if type(self.game_id) is not int or not 0x0010 <= self.game_id <= 0xFFFE:
             raise ProtocolError("reserved or invalid game ID")
         if type(self.match_id) is not int or not 1 <= self.match_id <= MAX_MATCH_ID:
@@ -96,7 +107,7 @@ class Frame:
         if self.ack_digest is not None:
             flags |= ACK_DIGEST
             digest = self.ack_digest.to_bytes(ACK_DIGEST_SIZE, "little")
-        header = struct.pack("<BHI", flags, self.game_id, self.match_id)
+        header = struct.pack("<B4sHI", flags, self.sender, self.game_id, self.match_id)
         return header + self.turn.to_bytes(3, "little") + self.body + digest
 
     def signing_bytes(self) -> bytes:
@@ -122,7 +133,7 @@ class Frame:
         """Decode fields. The receiver must verify the signature and game context."""
         if not isinstance(raw, bytes) or not MIN_FRAME <= len(raw) <= MAX_FRAME:
             raise ProtocolError("invalid frame length or type")
-        flags, game_id, match_id = struct.unpack_from("<BHI", raw)
+        flags, sender, game_id, match_id = struct.unpack_from("<B4sHI", raw)
         if flags >> 6 != WIRE_VERSION:
             raise ProtocolError("unsupported version")
         signature_at = len(raw) - (SIGNATURE_SIZE if flags & SIGNED else 0)
@@ -131,9 +142,9 @@ class Frame:
             raise ProtocolError("truncated frame trailer")
         operation = Operation((flags >> 3) & 1)
         digest = int.from_bytes(raw[body_end:signature_at], "little") if flags & ACK_DIGEST else None
-        return cls(game_id, match_id, int.from_bytes(raw[7:10], "little"),
+        return cls(game_id, match_id, int.from_bytes(raw[11:14], "little"),
                    raw[HEADER_SIZE:body_end], operation, bool(flags & 4), flags & 3,
-                   raw[signature_at:], digest)
+                   raw[signature_at:], digest, sender=sender)
 
     def retry(self, attempt: int, signer: Callable[[bytes], bytes] | None = None) -> "Frame":
         """Prepare a later attempt of this action, signing the updated header if needed."""
@@ -147,7 +158,7 @@ class Frame:
             return retry.sign(signer)
         return retry
 
-    def ack(self, body: bytes = b"", *, include_digest: bool = False) -> "Frame":
+    def ack(self, body: bytes = b"", *, sender: bytes, include_digest: bool = False) -> "Frame":
         """Prepare a separate ACK after accepting a TURN."""
         if self.operation != Operation.TURN or not self.ack_requested:
             raise ProtocolError("ACK not requested")
@@ -155,4 +166,4 @@ class Frame:
             raise ProtocolError("invalid ACK digest option")
         digest = payload_digest(self.body) if include_digest else None
         return Frame(self.game_id, self.match_id, self.turn, body, Operation.ACK,
-                     attempt=self.attempt, ack_digest=digest)
+                     sender=sender, attempt=self.attempt, ack_digest=digest)

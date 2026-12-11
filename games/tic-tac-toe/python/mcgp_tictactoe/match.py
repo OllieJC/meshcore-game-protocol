@@ -10,7 +10,7 @@ from random import Random
 from tempfile import NamedTemporaryFile
 from time import monotonic, time
 
-from mcgp.protocol import Frame, Operation, ProtocolError, payload_digest
+from mcgp.protocol import Frame, MAX_MATCH_ID, Operation, ProtocolError, payload_digest, sender_prefix
 from mcgp.transport import Datagram, Transport
 
 GAME_ID = 0x0010
@@ -99,31 +99,25 @@ class Match:
                  signer: Callable[[bytes], bytes] | None = None, channel: str = "local",
                  path: Path | None = None, rng: Random | None = None,
                  clock: Callable[[], float] = _local_time, send_ack_digest: bool = False) -> None:
-        Frame(GAME_ID, match_id, 0)
+        if type(match_id) is not int or not 1 <= match_id <= MAX_MATCH_ID:
+            raise ProtocolError("invalid match ID")
         if role not in ("X", "O", "S"):
             raise ProtocolError("invalid match role")
         if not isinstance(channel, str) or not 1 <= len(channel) <= 128:
             raise ProtocolError("invalid channel binding")
         keys = {"X": x_key, "O": o_key}
         for key in keys.values():
-            if key is not None and (not isinstance(key, bytes) or len(key) != 32 or not any(key)):
-                raise ProtocolError("invalid MeshCore public key")
-        if x_key is not None and x_key == o_key:
+            if not isinstance(key, bytes) or len(key) != 32 or not any(key):
+                raise ProtocolError("both roles need a 32-byte MeshCore public key")
+        if x_key == o_key:
             raise ProtocolError("players must have distinct MeshCore public keys")
         if type(require_signatures) is not bool:
             raise ProtocolError("invalid signature policy")
-        if require_signatures and (x_key is None or o_key is None or (role != "S" and signer is None)):
+        if require_signatures and role != "S" and signer is None:
             raise ProtocolError("signed play requires both contact keys and a signer for each player")
         if signer is not None and (not callable(signer) or keys.get(role) is None):
             raise ProtocolError("signing requires a local player role and its public key")
-        self._keys = {}
-        if any(keys.values()):
-            try:
-                from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-            except ImportError as exc:
-                raise ProtocolError("install the signing extra to use MeshCore public keys") from exc
-            self._keys = {role: Ed25519PublicKey.from_public_bytes(key)
-                          for role, key in keys.items() if key is not None}
+        self._keys = keys
         if type(send_ack_digest) is not bool:
             raise ProtocolError("invalid ACK digest option")
         self._send_ack_digest = send_ack_digest
@@ -180,7 +174,7 @@ class Match:
         if self._send_ack_digest and self.next_turn >= 2:
             digest = payload_digest(self.history[-1].body)
         frame = Frame(GAME_ID, self.match_id, self.next_turn, body,
-                      ack_requested=ack_requested, ack_digest=digest)
+                      sender=sender_prefix(self._keys[self.role]), ack_requested=ack_requested, ack_digest=digest)
         board = _apply(self.board, frame)
         frame = self._sign(frame)
         replies = self._state.replies
@@ -221,7 +215,8 @@ class Match:
         return self._ack(self._state, self.history[-1])
 
     def _ack(self, state: _State, frame: Frame) -> Frame:
-        reply = self._sign(frame.ack(include_digest=self._send_ack_digest))
+        prefix = sender_prefix(self._keys[self.role])
+        reply = self._sign(frame.ack(sender=prefix, include_digest=self._send_ack_digest))
         replies = list(state.replies)
         replies[frame.turn] |= 1 << frame.attempt
         if state.ack_at is not None and frame.turn == len(state.history) - 1:
@@ -293,30 +288,35 @@ class Match:
         return self.ack_due(now) or self.retry_due(now)
 
     def _sign(self, frame: Frame) -> Frame:
-        if self._signer is None:
-            return frame
-        signed = frame.sign(self._signer)
-        self._verify(signed, self.role)
-        return signed
+        if self._signer is not None:
+            frame = frame.sign(self._signer)
+        self._verify(frame, self.role)
+        return frame
 
     def _verify(self, frame: Frame, role: str) -> None:
+        key = self._keys[role]
+        if frame.sender != sender_prefix(key):
+            raise ProtocolError("sender prefix does not match expected player")
         if not frame.signature:
             if self._require_signatures:
                 raise ProtocolError("signature required")
+            if frame.sender == sender_prefix(self._keys[other(role)]):
+                raise ProtocolError("ambiguous unsigned sender prefix")
             return
-        key = self._keys.get(role)
-        if key is None:
-            raise ProtocolError("missing public key for signature verification")
-        from cryptography.exceptions import InvalidSignature
+        try:
+            from cryptography.exceptions import InvalidSignature
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        except ImportError as exc:
+            raise ProtocolError("install the signing extra to verify signed packets") from exc
 
         try:
-            key.verify(frame.signature, frame.signing_bytes())
+            Ed25519PublicKey.from_public_bytes(key).verify(frame.signature, frame.signing_bytes())
         except InvalidSignature as exc:
             raise ProtocolError("signature verification failed") from exc
 
     def _identity(self) -> dict:
         return {
-            "keys": {role: key.public_bytes_raw().hex() for role, key in self._keys.items()},
+            "keys": {role: key.hex() for role, key in self._keys.items()},
             "require_signatures": self._require_signatures,
         }
 
@@ -333,7 +333,7 @@ class Match:
             obj = json.loads(raw)
             context = (obj["channel"], obj["match_id"], obj["role"])
             if (type(obj["schema"]) is not int or type(obj["match_id"]) is not int
-                    or obj["schema"] not in (3, 4) or context != (self.channel, self.match_id, self.role)
+                    or obj["schema"] != 5 or context != (self.channel, self.match_id, self.role)
                     or obj["identity"] != self._identity()):
                 raise ProtocolError("match state belongs to a different context or schema")
             history = obj["history"]
@@ -369,24 +369,16 @@ class Match:
                 if frames[-1].signature and self._signer is None and attempt < LAST_AUTO_ATTEMPT:
                     raise ProtocolError("resuming signed retries requires the local signer")
                 pending = Pending(turn, attempt, exhausted)
-            retry_at = ack_at = None
             can_defer = bool(len(frames) > 1 and self.role == other(actor(frames[-1].turn))
                              and frames[-1].ack_requested and outcome(board) is None
                              and not replies[-1] & (1 << frames[-1].attempt))
-            if obj["schema"] == 3:
-                now = self._clock()
-                if pending and not pending.exhausted:
-                    retry_at = now + RETRY_WAIT
-                if can_defer:
-                    ack_at = now + ACK_WAIT
-            else:
-                retry_at, ack_at = obj["retry_at"], obj["ack_at"]
-                for deadline in (retry_at, ack_at):
-                    if deadline is not None and (type(deadline) not in (float, int) or not isfinite(deadline)):
-                        raise ProtocolError("invalid stored deadline")
-                if ((ack_at is not None) != can_defer
-                        or (retry_at is not None) != bool(pending and not pending.exhausted)):
-                    raise ProtocolError("timer belongs to the wrong turn")
+            retry_at, ack_at = obj["retry_at"], obj["ack_at"]
+            for deadline in (retry_at, ack_at):
+                if deadline is not None and (type(deadline) not in (float, int) or not isfinite(deadline)):
+                    raise ProtocolError("invalid stored deadline")
+            if ((ack_at is not None) != can_defer
+                    or (retry_at is not None) != bool(pending and not pending.exhausted)):
+                raise ProtocolError("timer belongs to the wrong turn")
             return _State(tuple(frames), board, tuple(replies), pending, retry_at, ack_at)
         except ProtocolError:
             raise
@@ -397,7 +389,7 @@ class Match:
         if self._path is not None:
             pending = state.pending
             obj = {
-                "schema": 4, "channel": self.channel, "match_id": self.match_id, "role": self.role,
+                "schema": 5, "channel": self.channel, "match_id": self.match_id, "role": self.role,
                 "identity": self._identity(),
                 "retry_at": state.retry_at, "ack_at": state.ack_at,
                 "history": [frame.encode().hex() for frame in state.history],

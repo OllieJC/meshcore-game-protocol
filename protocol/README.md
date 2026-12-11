@@ -10,17 +10,20 @@ Filter by configured channel and outer type, then by Game ID and Match ID. Persi
 
 ## 2. Common header
 
-All integers are unsigned and all multi-byte fields are little-endian. One frame is 10-165 bytes. Respect any smaller transport limit. Send a complete frame in one datagram, without fragmentation, padding or an inner length field.
+All integers are unsigned and multi-byte integers use little-endian encoding. The common header is 14 bytes. One complete frame is 14–165 bytes. Respect any smaller transport limit. Send a complete frame in one datagram, without fragmentation, padding or an inner length field.
 
 | Offset | Bytes | Field |
 | ---: | ---: | --- |
 | 0 | 1 | Flags |
-| 1 | 2 | Game ID |
-| 3 | 4 | Match ID, non-zero |
-| 7 | 3 | Turn number |
-| 10 | variable | Game body, defined by the game and operation |
-| 10 + body length | 4 | Little-endian CRC-32/ISO-HDLC ACK digest, present only when bit 4 is set |
+| 1 | 4 | Sender, first four bytes of the transmitting participant’s MeshCore public key |
+| 5 | 2 | Game ID |
+| 7 | 4 | Match ID, non-zero |
+| 11 | 3 | Turn number |
+| 14 | variable | Game body, defined by the game and operation |
+| 14 + body length | 4 | Little-endian CRC-32/ISO-HDLC ACK digest, present only when bit 4 is set |
 | End minus 64 | 64 | Ed25519 signature, present only when bit 5 is set |
+
+Every TURN and ACK MUST carry the transmitting participant’s `sender`. Copy bytes 0 through 3 of the 32-byte MeshCore public key verbatim, including any leading zero bytes. For a key starting `03 a1 07 bf`, write `03 a1 07 bf`. An ACK or reply TURN carries the responder’s own prefix. All players in a match share the match key defined in §4.
 
 ### Flags byte
 
@@ -41,10 +44,10 @@ A TURN with the request bit clear MUST have attempt zero. An ACK has an empty bo
 
 | Trailers in wire order | Minimum frame | Maximum game body |
 | --- | ---: | ---: |
-| None | 10 | 155 |
-| Digest | 14 | 151 |
-| Signature | 74 | 91 |
-| Digest, signature | 78 | 87 |
+| None | 14 | 151 |
+| Digest | 18 | 147 |
+| Signature | 78 | 87 |
+| Digest, signature | 82 | 83 |
 
 Discard unsupported versions or operations, malformed or oversized frames, unknown or unauthorised matches, and traffic for unsupported, reserved or unassigned games. Do not reply or change state. Game IDs `0x0000-0x000F` and `0xFFFF` MUST NOT carry game traffic. Experimental game formats require prior agreement. A generic codec can expose a structurally valid ID and leave dispatch to the game registry. [Game register](../GAME_REGISTER.md)
 
@@ -56,7 +59,7 @@ Each game defines when a player may sign or when a signature is required. The sa
 2. Sign those exact bytes with the sender's existing MeshCore private key using ordinary Ed25519.
 3. Append the raw 64-byte signature. That is the complete packet.
 
-On receipt, if `0x20` is set, verify the final 64 bytes against **all preceding bytes of this frame** using the expected player's full 32-byte MeshCore public key. Apps can obtain that key from an existing advert or standard contact sharing and associate it with the role locally. There is no MCGP handshake, key field or extra signing input. A retry changes the flags byte, so sign the updated frame. [Ed25519](https://www.rfc-editor.org/rfc/rfc8032#section-5.1)
+Use `sender` to look up known full MeshCore public keys from adverts or shared contacts. Restrict candidates to keys authorised by the game for this action or acknowledgement. If `0x20` is set, verify the final 64 bytes against **all preceding bytes of this frame**, including the four sender bytes. Accept the claimed signer only if exactly one distinct authorised full key with that prefix verifies. Two contacts can share a prefix. Selecting the first matching contact can misattribute a packet. No handshake is needed. A retry changes the flags byte, so sign the updated frame. [Ed25519](https://www.rfc-editor.org/rfc/rfc8032#section-5.1)
 
 If the match requires signatures, discard a frame with the signature bit clear. If the bit is set and the key is unavailable or verification fails, the receiver MUST NOT apply the action, acknowledge it or use it to confirm delivery. Show a reply as signed only after successful verification. Under a policy that accepts unsigned packets, an unsigned reply provides no proof of who sent it.
 
@@ -80,7 +83,7 @@ Validate the header, match, actor, signature policy and game body. A sender MUST
 | Future turn | Do not commit or ACK. Discard or keep a bounded buffer and revalidate after filling the gap |
 | Illegal action or old turn with no retained record | Discard without replying |
 
-For a given match and turn, a retry MUST preserve its game body, actor, signing choice, ACK request and any ACK digest (presence and value). Compare those fields after validation. Attempt number and signature bytes can change across transmissions. A retry can arrive before the original. On conflict, peers SHOULD pause and compare their accepted histories out of band or start a fresh match.
+For a given match and turn, a retry MUST preserve its sender prefix, game body, actor, signing choice, ACK request and any ACK digest (presence and value). Compare those fields after validation. Attempt number and signature bytes can change across transmissions. A retry can arrive before the original. On conflict, peers SHOULD pause and compare their accepted histories out of band or start a fresh match.
 
 Keep role assignments, signing policy and known player keys with match state, accepted actions, pending delivery and which attempts were answered. Persistent clients MUST save acceptance before transmitting a move or a confirmation and preserve retry limits across restarts. Bound stored history, pending frames and active matches. A client that expires history MUST remember its next turn and discard duplicates it can no longer check. Retiring a match SHOULD prevent unsolicited traffic from reopening it.
 
@@ -89,7 +92,7 @@ Keep role assignments, signing policy and known player keys with match state, ac
 When a TURN requests confirmation, the game designates who can answer. A player can confirm in either of two ways.
 
 - **Reply with a TURN.** If the game defines the next legal move as evidence of accepting the previous move, send it normally. The recipient MUST validate and commit it before counting the confirmation. “TURN+ACK” describes what that one TURN does. The game rules give the TURN this meaning even when the digest flag is clear. Its request bit asks for confirmation of its own action.
-- **Reply with an ACK.** After accepting the action, copy its Game ID, Match ID, turn number and attempt. Set operation to ACK and clear the request bit. Apply the game's signing policy to this ACK independently. A player can send the ACK and play later. The game or client chooses how long to wait for a reply move before sending a separate ACK.
+- **Reply with an ACK.** After accepting the action, copy its Game ID, Match ID, turn number and attempt. Write your own sender prefix. Set operation to ACK and clear the request bit. Apply the game's signing policy to this ACK independently. A player can send the ACK and play later. The game or client chooses how long to wait for a reply move before sending a separate ACK.
 
 Games MUST specify which subsequent move confirms which action, when a separate ACK is needed and which participant each reply represents. Multiplayer games MUST define how to recognise each required responder. One reply cannot prove acceptance by every player. An invalid, unexpected, future or duplicate move cannot supply new implicit confirmation. Spectators MUST NOT reply. An ACK MUST NOT request or trigger another ACK.
 
@@ -112,22 +115,22 @@ If confirmation is missing, a sender MAY retry the same logical TURN. Increment 
 
 **Recommended client defaults.** Allow three minutes for a reply move before sending a separate ACK. Allow six minutes per transmission and use at most two automatic retries (three sends total). The wire defines no timer, negotiation or required automatic retry count. A client MAY acknowledge sooner, wait longer, use fewer attempts or use attempt 3. Receivers MUST NOT reject an otherwise valid packet because its timing differs from their own policy. [Reliability examples](../docs/reliability.md)
 
-Spectators follow the same validation and sequencing rules, beginning at TURN 0. They MUST NOT transmit moves or ACKs. A spectator needs the missing prefix before displaying a complete state. Recovery or private information is game-specific. [Security considerations](../docs/security.md)
+Spectators follow the same validation and sequencing rules, beginning at TURN 0. They MUST NOT transmit moves or ACKs. A spectator needs a contiguous history from TURN 0 before displaying a complete state. Recovery or private information is game-specific. [Security considerations](../docs/security.md)
 
 ## 8. Binary example
 
 For an experimental Game ID of `0xFF00`, the following TURN carries one opaque byte and requests confirmation. Its retry attempt is 2. The example ACK echoes that attempt and carries a two-byte game-defined body.
 
 ```text
-06 00 ff 78 56 34 12 03 02 01 06      TURN, body 06
-0a 00 ff 78 56 34 12 03 02 01 03 c0   ACK, body 03 c0
+06 03 a1 07 bf 00 ff 78 56 34 12 03 02 01 06      TURN, body 06
+0a 29 ac ba e1 00 ff 78 56 34 12 03 02 01 03 c0   ACK, body 03 c0
 ```
 
 For example, if the accepted TURN’s game body was `ff 02`, its CRC is `0x3CF38EA1`. These two replies to TURN 7 show how to split the game body from the digest.
 
 ```text
-18 00 ff 78 56 34 12 07 00 00 | 03 c0 | a1 8e f3 3c   ACK 7 with a game-defined body
-14 00 ff 78 56 34 12 08 00 00 | aa bb | a1 8e f3 3c   TURN 8 acknowledges TURN 7 and requests an ACK
+18 29 ac ba e1 00 ff 78 56 34 12 07 00 00 | 03 c0 | a1 8e f3 3c   ACK 7 with a game-defined body
+14 29 ac ba e1 00 ff 78 56 34 12 08 00 00 | aa bb | a1 8e f3 3c   TURN 8 acknowledges TURN 7 and requests an ACK
 ```
 
 To sign either reply, set bit 5, sign the bytes through the digest and append the 64-byte result. [Wire vectors](test-vectors.json) · [Python implementation](python/README.md) · [C++ implementation](cpp/README.md)

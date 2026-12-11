@@ -18,13 +18,18 @@ def setup(network: Network, match_id: int, *, sign: tuple[str, ...] = (),
     if sign:
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
         keys = {role: Ed25519PrivateKey.generate() for role in sign}
-    contacts = {role: key.public_key().public_bytes_raw() for role, key in keys.items()}
+    # Published example identities for the unsigned simulated radios.
+    contacts = {
+        "X": bytes.fromhex("03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"),
+        "O": bytes.fromhex("29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7"),
+    }
+    contacts.update({role: key.public_key().public_bytes_raw() for role, key in keys.items()})
     peers = {}
     for role in ("X", "O", "S"):
         endpoint = network.connect(role)
         signer = keys[role].sign if role in keys else None
         client = Client(endpoint)
-        match = Match(match_id, role, x_key=contacts.get("X"), o_key=contacts.get("O"),
+        match = Match(match_id, role, x_key=contacts["X"], o_key=contacts["O"],
                       signer=signer, send_ack_digest=ack_digest, clock=lambda: network.now)
         client.add(match)
         endpoint.receive = client.receive
