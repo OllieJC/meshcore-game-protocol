@@ -52,35 +52,49 @@ class GameTests(unittest.TestCase):
         o_key = x_key[:-1] + bytes([x_key[-1] ^ 0x80])
         signer = Ed25519PrivateKey.from_private_bytes(bytes(range(32))).sign
         with self.peer("S", o_key=o_key.hex()) as spectator:
-            setup = Frame(0x0010, MID, 0, sender=x_key[:4])
+            setup = Frame(0x0010, MID, 0, sender=x_key[:4], recipient=x_key[:4])
             self.assertEqual(spectator("receive " + setup.encode().hex()), "ignored")
             for number, body, expected in ((0, b"", "processed"), (1, b"\x04", "processed"),
                                            (2, b"\x00", "ignored")):
-                frame = Frame(0x0010, MID, number, body, sender=x_key[:4]).sign(signer)
+                frame = Frame(0x0010, MID, number, body, sender=x_key[:4], recipient=x_key[:4]).sign(signer)
                 self.assertEqual(spectator("receive " + frame.encode().hex()), expected)
             self.assertEqual(spectator("state"), "....X.... 2 0")
+
+    def test_open_offer_and_addressed_selection(self):
+        vectors = VECTORS["open_match"]
+        with self.peer("X", "required", True) as x, self.peer("O", "required", True) as o:
+            offer = o("offer")
+            self.assertEqual(offer, vectors["invitation"])
+            self.assertEqual(x("receive " + offer), "processed")
+            self.assertEqual(x("ack " + offer), "-")
+            first = x("play 4 -")
+            self.assertEqual(first, vectors["join_turn"])
+            ack = o("select " + offer + " " + first)
+            self.assertEqual(ack, vectors["selection_ack"])
+            self.assertEqual(x("receive " + ack), "processed")
+            self.assertEqual(o("play 0 -"), vectors["next_turn"])
 
     def test_standalone_vectors(self):
         for mode in ("plain", "signed"):
             rows = [r["frame_hex"] for r in VECTORS["valid"] if bool(r["signer"]) == (mode == "signed")]
             with self.subTest(mode=mode), self.peer("X", mode) as x, self.peer("O", mode) as o:
-                self.assertEqual(x("play -1 1"), rows[0])
+                self.assertEqual(x("play -1 -"), rows[0])
                 self.assertEqual(o("receive " + rows[0]), "processed")
                 self.assertEqual(o("ack " + rows[0]), rows[1])
                 self.assertEqual(x("receive " + rows[1]), "processed")
-                self.assertEqual(x("play 4 1"), rows[2])
+                self.assertEqual(x("play 4 -"), rows[2])
                 self.assertEqual(o("receive " + rows[2]), "processed")
                 self.assertEqual(x("retry"), rows[3])
                 self.assertEqual(o("receive " + rows[3]), "processed")
                 self.assertEqual(o("ack " + rows[3]), rows[4])
                 self.assertEqual(o("ack " + rows[3]), "-")
-                self.assertEqual(o("play 0 0"), rows[5])
+                self.assertEqual(o("play 0 -"), rows[5])
                 self.assertEqual(x("receive " + rows[5]), "processed")
                 self.assertEqual(x("state"), "O...X.... 3 0")
 
     def test_mixed_signing_reply_sequence(self):
         with self.peer("X") as x, self.peer("O", "signed") as o:
-            setup = x("play -1 1")
+            setup = x("play -1 -")
             self.assertEqual(o("receive " + setup), "processed")
             self.assertEqual(x("receive " + o("ack " + setup)), "processed")
             last_turn = None
@@ -90,12 +104,14 @@ class GameTests(unittest.TestCase):
                 if row["effect"] == "ACK":
                     sent = sender("ack " + last_turn)
                 else:
-                    sent = sender(f"play {raw[14]} {int(bool(raw[0] & 4))}")
+                    addressed = bool(raw[0] & 4)
+                    target = raw[6:10].hex() if addressed else "-"
+                    sent = sender(f"play {raw[16 if addressed else 12]} {target}")
                     last_turn = sent
                 self.assertEqual(sent, row["frame_hex"])
                 self.assertEqual(receiver("receive " + sent), "processed")
             self.assertEqual(x("state"), "OO.XX.... 5 0")
-            self.assertEqual(x("state"), o("state"))
+            self.assertEqual(o("state"), "OO.XX.... 5 1")
 
     def test_required_signatures_reject_wrong_key_tampering_and_unsigned_frames(self):
         signed = VECTORS["valid"][0]["frame_hex"]
@@ -105,13 +121,13 @@ class GameTests(unittest.TestCase):
                 self.assertEqual(spectator("receive " + raw), "ignored")
             self.assertEqual(spectator("state"), "......... 0 0")
         with self.peer("X", "signed") as x, self.peer("O", "required") as o:
-            setup = x("play -1 1")
+            setup = x("play -1 -")
             self.assertEqual(o("receive " + setup), "processed")
             ack = o("ack " + setup)
             self.assertEqual(x("receive " + ack), "processed")
             # A different contact signs exactly the expected bytes.
             from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-            raw = bytes.fromhex(x("play 4 1"))
+            raw = bytes.fromhex(x("play 4 -"))
             wrong_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32, 64)))
             wrong_move = raw[:-64] + wrong_key.sign(raw[:-64])
             self.assertEqual(o("receive " + wrong_move.hex()), "ignored")
@@ -135,15 +151,16 @@ class GameTests(unittest.TestCase):
                 def send(frame):
                     return o("receive " + frame.encode().hex())
 
-                setup = x.play()
+                recipient = bytes.fromhex(KEYS["O"][:8])
+                setup = x.play(recipient=recipient)
                 self.assertEqual(send(setup), "processed")
                 ack = o("ack " + setup.encode().hex())
                 self.assertEqual(ack, rows["O ACKs setup with digest"])
                 x.receive(Frame.decode(bytes.fromhex(ack)))
-                move = x.play(4)
+                move = x.play(4, recipient=recipient)
                 self.assertEqual(send(move), "processed")
                 self.assertEqual(o("ack " + move.encode().hex()), rows["O ACKs centre with digest"])
-                reply = o("play 0 1")
+                reply = o("play 0 " + KEYS["X"][:8])
                 self.assertEqual(reply, rows["O plays top-left and includes the centre digest"])
                 ack = x.receive(Frame.decode(bytes.fromhex(reply)), defer_ack=False)
                 self.assertEqual(ack.encode().hex(), rows["X ACKs top-left with digest"])
@@ -178,7 +195,7 @@ class GameTests(unittest.TestCase):
                         if x.result:
                             x.receive(Frame.decode(bytes.fromhex(o("ack " + raw))))
                     else:
-                        raw = bytes.fromhex(o(f"play {cell} 1"))
+                        raw = bytes.fromhex(o(f"play {cell} -"))
                         ack = x.receive(Frame.decode(raw))
                         if ack:
                             self.assertEqual(o("receive " + ack.encode().hex()), "processed")

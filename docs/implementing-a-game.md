@@ -9,15 +9,17 @@ MCGP sends a small game action over a MeshCore channel. MeshCore delivers datagr
 3. Decide whether to require signatures, offer them to players or leave them unused. A shared channel permits reading the traffic. Only verification against the expected player's known key establishes who signed a reply.
 4. Decide what counts as acceptance. In alternating games the next legal move can confirm the previous one. For multiplayer games, name the required responders and explain how a receiver distinguishes them. For spectators, define how to observe public state starting from setup. [Game specification template](game-specification-template.md)
 
+Use the opening sender’s prefix to distinguish matches with equal IDs. Add each authorised participant’s sender prefix to the lookup table for that match. Reject overlapping entries. A game may leave recipients absent, including in multiplayer play. Specify who confirms each accepted action. For an open invitation, stay silent until a person volunteers with the game-defined reply TURN. Match that first addressed reply to the saved offer, validate it, then bind the volunteer’s sender. Later lookup works even if the game omits recipients.
+
 ## Send one packet
 
-Choose a fresh non-zero random 32-bit Match ID and agree the channel, game and roles with the other players. Encode the 14-byte header, then your game body. For every TURN or ACK, copy the first four bytes of your MeshCore public key directly after flags, in their original order. The turn number occupies three little-endian bytes. TURN 0 sets up the match and TURN 1 is the first action.
+Choose a fresh non-zero random 16-bit Match ID unused by this sender and agree the channel, game and roles with the other players. Encode the 12-byte header (16 with a recipient), then your game body. For every TURN or ACK, copy the first four bytes of your MeshCore public key directly after flags, in their original order. The turn number occupies two little-endian bytes. TURN 0 sets up the match and TURN 1 is the first action.
 
-Here a player sends action byte `04` in an experimental game (`0xFF20`) and requests confirmation.
+Here a player sends action byte `04` in an experimental game (`0xFF20`) addressed to the contact whose key starts `29 ac ba e1`.
 
 ```text
-04    | 03 a1 07 bf | 20 ff | 78 56 34 12 | 01 00 00 | 04
-flags | sender      | game  | match       | turn     | action
+04 00 | 03 a1 07 bf | 29 ac ba e1 | 20 ff | 78 56 | 01 00 | 04
+flags | sender      | recipient   | game  | match | turn  | action
 ```
 
 **To include an ACK digest**, set `0x10` and compute CRC-32/ISO-HDLC over the accepted TURN’s game body. The single action byte `04` above gives `0xD56F2B94`. Append `94 2b 6f d5` after your own game body. On a standalone ACK it refers to the numbered TURN. On a reply TURN it refers to the preceding TURN.
@@ -29,14 +31,14 @@ flags | sender      | game  | match       | turn     | action
 - Check the frame length, flags, channel, game and match. Use the sender prefix to look up candidate contacts, then use the game rules to determine which full keys are authorised. With the signing bit set, accept only if exactly one such key verifies the last 64 bytes against all preceding bytes. An unsigned prefix can be copied by anyone. Reject a missing required signature, an invalid signature or an unknown signer. A UI can show **verified signature** or **unsigned** on accepted replies.
 - If `0x10` is set, read the four bytes immediately before the signature (or at the end of the packet when unsigned) as a little-endian integer. Compare it with CRC-32/ISO-HDLC of the referenced TURN’s game body. Discard the entire reply on a mismatch.
 - For a TURN, check the sequence and validate the action against the current state. Commit it once. The immediately following legal opponent move can confirm your pending move when the game specifies that rule.
-- If the move asks for confirmation and your next move can acknowledge it, start a three-minute timer. Sending your move cancels the timer. If it expires, automatically send a separate ACK with the same game, match, turn and attempt. Use your own sender prefix and clear the request bit. A spectator always stays silent.
+- If you are a designated responder and your next move can acknowledge this established TURN, start a three-minute timer. Sending your move cancels the timer. If it expires, automatically send a separate ACK with the same game, match, turn and attempt. Use your own sender prefix and address it to the author when the game uses recipients. Confirm a terminal move with a standalone ACK. A spectator always stays silent.
 - For an ACK, check its responder, body and reference to a pending local attempt. Update delivery status. The board and turn order stay the same. [Example of a five-packet exchange](reliability.md)
 
 ## Recover after loss
 
 Persist accepted actions, the match context, pending attempts and which attempts you acknowledged. Replaying a duplicate must never apply a move twice. Discard an out-of-order move or buffer a bounded number until the gap is filled. Preserve the first valid action if a different action arrives for an occupied turn. A returning player or spectator needs the missing valid records before resuming.
 
-If a requested confirmation is missing, allow six minutes per send. Preserve the action and any digest, increment the attempt and re-sign the packet when signing. The default sends twice more, at six and twelve minutes. Cancel retries as soon as a valid ACK or reply TURN arrives. After a final six-minute wait, report unconfirmed delivery and continue to accept late evidence. [Reliability](reliability.md)
+If confirmation is missing, allow six minutes per send. Preserve the action and any digest, increment the attempt and re-sign the packet when signing. The default sends twice more, at six and twelve minutes. Cancel retries as soon as a valid ACK or reply TURN arrives. After a final six-minute wait, report unconfirmed delivery and continue to accept late evidence. [Reliability](reliability.md)
 
 ## Connect a companion
 

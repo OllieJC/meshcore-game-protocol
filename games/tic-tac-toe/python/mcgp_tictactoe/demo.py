@@ -52,7 +52,7 @@ def scripted(sign: tuple[str, ...] = (), ack_digest: bool = False) -> None:
         return (0,)
 
     network = Network(impair)
-    peers = setup(network, 0x12345678, sign=sign, ack_digest=ack_digest)
+    peers = setup(network, 0x5678, sign=sign, ack_digest=ack_digest)
     x, x_match = peers["X"]
     o, o_match = peers["O"]
 

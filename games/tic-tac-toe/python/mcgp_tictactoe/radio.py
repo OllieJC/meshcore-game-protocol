@@ -27,7 +27,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("port", help="USB serial port")
     parser.add_argument("role", choices=("X", "O", "S"))
-    parser.add_argument("match_id", type=lambda value: int(value, 0), help="shared non-zero 32-bit ID")
+    parser.add_argument("match_id", type=lambda value: int(value, 0), help="shared non-zero 16-bit ID")
     parser.add_argument("--channel-index", required=True, type=int, help="configured test channel slot")
     parser.add_argument("--x-key", type=contact_key, help="verified X radio public key in hex")
     parser.add_argument("--o-key", type=contact_key, help="verified O radio public key in hex")

@@ -8,7 +8,7 @@ Describe the objective, player count, role names, board or public state represen
 
 ## Match initialisation
 
-Define who selects the Match ID, how participants assign roles and bind known public keys to participants, what TURN 0 means, its exact bytes and the resulting initial state. Specify any setup acknowledgement and when players can start.
+Define who selects the Match ID, how participants assign roles and bind known public keys to participants, what TURN 0 means, its exact bytes and the resulting initial state. Specify how to recognise an open invitation, how the opener selects a volunteer, which sender entries join the same match, any directed setup acknowledgement and when players can start.
 
 ## Game-specific payloads
 
@@ -26,11 +26,11 @@ For each state and turn, specify the expected actor, legal moves, validation ord
 
 ## Acknowledgements
 
-State when ACKs are permitted or required, the expected responders, when a normal reply TURN confirms the prior action and when a separate ACK is needed. Identify which reply TURNs may carry the common ACK digest of the preceding TURN. Define quorum rules where applicable.
+For each established TURN, name the expected responders, when a normal reply TURN confirms the prior action and when a separate ACK is needed. Identify which reply TURNs may carry the common ACK digest of the preceding TURN. Define quorum rules where applicable.
 
 ## Completion
 
-List terminal states, tie-breaking rules and whether the last TURN should request an ACK. Explain what state remains accessible after completion and how to start a new match.
+List terminal states, tie-breaking rules and who sends the standalone ACK for the final TURN. Explain what state remains accessible after completion and how to start a new match.
 
 ## Persistence and recovery
 

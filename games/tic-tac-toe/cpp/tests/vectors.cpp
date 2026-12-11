@@ -32,12 +32,23 @@ int main(int argc, char** argv) try {
 
     std::string command;
     while (std::cin >> command) {
-        if (command == "play") {
-            int cell, request;
-            std::cin >> cell >> request;
+        if (command == "offer") {
+            std::cout << fixture::hex(mcgp::encode(tic_tac_toe::open_invitation(
+                static_cast<std::uint32_t>(std::stoul(argv[2])), o, signer)));
+        } else if (command == "select") {
+            std::string offer, move;
+            std::cin >> offer >> move;
+            auto ack = match.accept_open_reply(mcgp::decode(fixture::bytes(offer)), mcgp::decode(fixture::bytes(move)));
+            std::cout << fixture::hex(mcgp::encode(ack));
+        } else if (command == "play") {
+            int cell;
+            std::string destination;
+            std::cin >> cell >> destination;
+            mcgp::Optional<mcgp::KeyPrefix> recipient;
+            if (destination != "-") recipient = fixture::fixed<4>(destination);
             mcgp::Optional<unsigned> position;
             if (cell >= 0) position = static_cast<unsigned>(cell);
-            std::cout << fixture::hex(mcgp::encode(match.play(position, request != 0)));
+            std::cout << fixture::hex(mcgp::encode(match.play(position, recipient)));
         } else if (command == "retry") {
             std::cout << fixture::hex(mcgp::encode(match.retry()));
         } else if (command == "state") {

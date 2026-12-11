@@ -16,10 +16,11 @@ class GameVectorTests(unittest.TestCase):
                 raw = bytes.fromhex(row["frame_hex"])
                 frame = Frame.decode(raw)
                 self.assertEqual((frame.game_id, frame.match_id, frame.turn, frame.operation,
-                                  frame.ack_requested, frame.attempt, frame.body.hex(), frame.signature.hex()),
+                                  frame.attempt, frame.body.hex(), frame.signature.hex()),
                                  (row["game_id"], row["match_id"], row["turn"], row["operation"],
-                                  row["ack_requested"], row["attempt"], row["body_hex"], row["signature_hex"]))
+                                  row["attempt"], row["body_hex"], row["signature_hex"]))
                 self.assertEqual(frame.sender.hex(), row["sender_hex"])
+                self.assertEqual(frame.recipient.hex() if frame.recipient is not None else None, row["recipient_hex"])
                 self.assertEqual(frame.ack_digest, row.get("ack_digest"))
                 if frame.ack_digest is not None:
                     self.assertEqual(frame.ack_digest, payload_digest(bytes.fromhex(row["acknowledged_body_hex"])))
@@ -34,8 +35,8 @@ class GameVectorTests(unittest.TestCase):
         documented = re.findall(r"\| `([0-9a-f]+)` \|", spec)
         vectors = json.loads((folder / "test-vectors.json").read_text())
         self.assertEqual(documented, [row["frame_hex"] for row in vectors["valid"] if row["signer"] is None])
-        signed = re.findall(r"^([0-9a-f]{158})$", spec, re.M)
-        reply_block = re.search(r"```text\n(34 +flags:.*?)\n```", spec, re.S)
+        signed = re.findall(r"^([0-9a-f]{162})$", spec, re.M)
+        reply_block = re.search(r"```text\n(34 00 +flags:.*?)\n```", spec, re.S)
         self.assertIsNotNone(reply_block)
         reply_lines = reply_block.group(1).splitlines()
         reply_hex = "".join(line.split("  ", 1)[0].replace(" ", "") for line in reply_lines)

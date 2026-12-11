@@ -5,10 +5,10 @@ MCGP is an open wire protocol for asynchronous turn-based games over MeshCore. I
 ## Protocol
 
 ```text
-[ flags: 1 ][ sender: 4 ][ game ID: 2 ][ match ID: 4 ][ turn: 3 ][ game body ][ optional ACK digest: 4 ][ optional signature: 64 ]
+[ flags: 2 ][ sender: 4 ][ optional recipient: 4 ][ game ID: 2 ][ match ID: 2 ][ turn: 2 ][ game body ][ optional ACK digest: 4 ][ optional signature: 64 ]
 ```
 
-The common header is 14 bytes. Every TURN and ACK carries the first four bytes of its sender’s MeshCore public key in key order. Receivers use this prefix to look up a contact. Multi-byte integers are little-endian. TURN carries a game-defined action. ACK confirms acceptance, and a game can let a subsequent TURN acknowledge the previous one. Set `0x10` to include CRC-32/ISO-HDLC of the acknowledged TURN’s game payload, encoded in four little-endian bytes. To sign, set `0x20`, sign the header, game body and any digest with the sender's MeshCore key, then append the 64-byte signature. [Wire specification](protocol/README.md) · [Test vectors](protocol/test-vectors.json) · [Reliability](docs/reliability.md) · [Security](docs/security.md)
+The common header is 12 bytes, or 16 when bit 2 includes a recipient. Match lookup uses the sender prefix and 16-bit Match ID within a channel and game. Recipient-less games can omit the recipient throughout play. Every TURN and ACK carries the first four bytes of its sender’s MeshCore public key in key order. Receivers use this prefix to look up a contact. Multi-byte integers are little-endian. TURN carries a game-defined action. Every established TURN needs confirmation, and a game can let a subsequent TURN acknowledge the previous one. Set `0x10` to include CRC-32/ISO-HDLC of the acknowledged TURN’s game payload, encoded in four little-endian bytes. To sign, set `0x20`, sign the header, game body and any digest with the sender's MeshCore key, then append the 64-byte signature. [Wire specification](protocol/README.md) · [Test vectors](protocol/test-vectors.json) · [Reliability](docs/reliability.md) · [Security](docs/security.md)
 
 | Implementation | Use |
 | --- | --- |

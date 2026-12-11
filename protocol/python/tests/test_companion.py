@@ -70,9 +70,9 @@ class CompanionTests(unittest.TestCase):
         PRIVATE_KEYS["A"].public_key().verify(signature, message)
 
     def test_signed_maximum_reply_passes_all_four_crc_bytes_to_radio(self):
-        body = bytes(range(83))
-        reply = Frame(0xFF00, 1, 2, body, ack_requested=True, ack_digest=0xD56F2B94, sender=PUBLIC_KEYS["A"][:4])
-        message = bytes.fromhex("3403a107bf00ff01000000020000") + body + bytes.fromhex("942b6fd5")
+        body = bytes(range(81))
+        reply = Frame(0xFF00, 1, 2, body, recipient=PUBLIC_KEYS["B"][:4], ack_digest=0xD56F2B94, sender=PUBLIC_KEYS["A"][:4])
+        message = bytes.fromhex("340003a107bf29acbae100ff01000200") + body + bytes.fromhex("942b6fd5")
         signature = PRIVATE_KEYS["A"].sign(message)
         stream = Stream(SELF_INFO, channel_info(1), bytes.fromhex("130000200000"),
                         bytes(1), bytes([0x14]) + signature)
@@ -99,11 +99,11 @@ class CompanionTests(unittest.TestCase):
             UsbCompanion(Stream(b"\x05"), 1).start()
 
     def test_inbound_queue_path_metadata_and_datagram_filter(self):
-        direct = bytes.fromhex("1bf0112201ffffff4f") + PAYLOAD
-        flooded = bytes.fromhex("1bf000000143ffff4f") + PAYLOAD
-        wrong_slot = bytes.fromhex("1b0000000243ffff4f") + PAYLOAD
-        wrong_type = bytes.fromhex("1b000000014301ff4f") + PAYLOAD
-        wrong_size = bytes.fromhex("1b0000000143ffff4e") + PAYLOAD
+        direct = bytes.fromhex("1bf0112201ffffff4d") + PAYLOAD
+        flooded = bytes.fromhex("1bf000000143ffff4d") + PAYLOAD
+        wrong_slot = bytes.fromhex("1b0000000243ffff4d") + PAYLOAD
+        wrong_type = bytes.fromhex("1b000000014301ff4d") + PAYLOAD
+        wrong_size = bytes.fromhex("1b0000000143ffff4c") + PAYLOAD
         overlong = bytes.fromhex("1b0000000143ffffa6") + b"x" * 166
         stream = Stream(SELF_INFO, channel_info(1), b"\x08existing chat", b"\x1b", wrong_slot,
                         wrong_type, wrong_size, overlong, flooded, direct, b"\x0a")
@@ -114,7 +114,7 @@ class CompanionTests(unittest.TestCase):
 
     def test_short_game_datagram_traverses_usb_without_a_signature(self):
         payload = Frame(0xFF00, 1, 1, b"\x04", sender=PUBLIC_KEYS["A"][:4]).encode()
-        inbound = bytes.fromhex("1b0000000143ffff0f") + payload
+        inbound = bytes.fromhex("1b0000000143ffff0d") + payload
         stream = Stream(SELF_INFO, channel_info(1), inbound, b"\x0a")
         radio = UsbCompanion(stream, 1)
         radio.start()

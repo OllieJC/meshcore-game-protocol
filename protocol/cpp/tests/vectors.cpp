@@ -36,7 +36,7 @@ void check_limits() {
         for (bool digest : {false, true}) {
             if (digest) f.ack_digest = 0xffffffffu;
             else f.ack_digest.reset();
-            f.body.assign((signed_packet ? 87 : 151) - (digest ? 4 : 0), 0xff);
+            f.body.assign((signed_packet ? 89 : 153) - (digest ? 4 : 0), 0xff);
             auto wire = mcgp::encode(f);
             check(wire.size() == 165 && mcgp::decode(wire).body == f.body, "maximum frame");
             f.body.push_back(0);
@@ -44,16 +44,24 @@ void check_limits() {
             throw std::runtime_error("accepted oversized body");
         }
     }
-    for (unsigned flags = 0; flags < 256; ++flags) {
-        mcgp::Bytes wire(((flags & 32) ? 78 : 14) + ((flags & 16) ? 4 : 0), 0);
+    for (bool invalid_match : {false, true}) {
+        mcgp::Frame invalid;
+        invalid.game_id = 16;
+        invalid.sender = mcgp::Sender{};
+        invalid.match_id = invalid_match ? 65536 : 65535;
+        invalid.turn = invalid_match ? 65535 : 65536;
+        try { mcgp::encode(invalid); } catch (const std::invalid_argument&) { continue; }
+        throw std::runtime_error("accepted overflowing 16-bit identifier");
+    }
+    for (unsigned flags = 0; flags < 65536; ++flags) {
+        const unsigned extra = (flags & 4) ? 4 : 0;
+        mcgp::Bytes wire(((flags & 32) ? 76 : 12) + ((flags & 16) ? 4 : 0) + extra, 0);
         wire[0] = static_cast<std::uint8_t>(flags);
-        wire[5] = 16;
-        wire[7] = 1;
-        wire[11] = 2;
-        const unsigned op = (flags >> 3) & 1;
-        const bool requested = flags & 4;
-        const bool valid = (flags >> 6) == 0 &&
-            ((op == 0 && (requested || !(flags & 3))) || (op == 1 && !requested));
+        wire[1] = static_cast<std::uint8_t>(flags >> 8);
+        wire[6 + extra] = 16;
+        wire[8 + extra] = 1;
+        wire[10 + extra] = 2;
+        const bool valid = (flags >> 6) == 0;
         try {
             check(mcgp::encode(mcgp::decode(wire)) == wire && valid, "accepted invalid flags");
         } catch (const std::invalid_argument&) { check(!valid, "rejected valid flags"); }
@@ -78,12 +86,12 @@ int main() try {
                   mcgp::signing_bytes(decoded), *decoded.signature), "accepted invalid signature");
             continue;
         }
-        unsigned game, op, request, attempt;
+        unsigned game, op, attempt;
         std::uint32_t match, turn;
-        std::string sender, body, signature, acknowledged_body;
+        std::string sender, recipient, body, signature, acknowledged_body;
         std::int64_t digest;
         check(mode == "valid", "unknown test command");
-        check(bool(std::cin >> sender >> game >> match >> turn >> op >> request >>
+        check(bool(std::cin >> sender >> game >> match >> turn >> op >> recipient >>
               attempt >> body >> signature >> digest >> acknowledged_body), "malformed test input");
         mcgp::Frame expected;
         expected.sender = fixture::fixed<4>(sender);
@@ -91,7 +99,7 @@ int main() try {
         expected.match_id = match;
         expected.turn = turn;
         expected.operation = static_cast<mcgp::Operation>(op);
-        expected.ack_requested = request != 0;
+        if (recipient != "-") expected.recipient = fixture::fixed<4>(recipient);
         expected.attempt = static_cast<std::uint8_t>(attempt);
         expected.body = fixture::bytes(body);
         if (digest >= 0) {
@@ -106,7 +114,7 @@ int main() try {
         check(mcgp::encode(expected) == wire && mcgp::encode(decoded) == wire, "codec mismatch");
         check(decoded.sender == expected.sender && decoded.game_id == game && decoded.match_id == match && decoded.turn == turn &&
               decoded.operation == expected.operation && decoded.attempt == attempt &&
-              decoded.ack_requested == expected.ack_requested && decoded.body == expected.body &&
+              decoded.recipient == expected.recipient && decoded.body == expected.body &&
               decoded.signature == expected.signature && decoded.ack_digest == expected.ack_digest, "decoded fields differ");
     }
 } catch (const std::exception& e) {
